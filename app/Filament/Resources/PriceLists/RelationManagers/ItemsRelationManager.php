@@ -31,6 +31,7 @@ class ItemsRelationManager extends RelationManager
                     ->description(fn ($record) => $record->ean_source === 'mpn' ? 'via artikelnummer' : null)
                     ->searchable(),
                 TextColumn::make('mpn')->label('Artikelnummer')->fontFamily('mono')->placeholder('—')->searchable(),
+                TextColumn::make('brand')->label('Merk')->placeholder('—')->searchable()->toggleable(),
                 TextColumn::make('description')->label('Omschrijving')->limit(60)->placeholder('—')->searchable(),
                 TextColumn::make('msrp')->label('Adviesprijs')->money('EUR', locale: 'nl')->placeholder('—')->sortable(),
                 TextColumn::make('purchase_price')->label('Inkoop/bid')->money('EUR', locale: 'nl')->placeholder('—')->sortable(),

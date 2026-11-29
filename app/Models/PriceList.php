@@ -25,6 +25,7 @@ class PriceList extends Model
     public const FIELDS = [
         'ean' => 'EAN',
         'mpn' => 'Artikelnummer fabrikant',
+        'brand' => 'Merk',
         'description' => 'Omschrijving',
         'msrp' => 'Adviesprijs',
         'purchase_price' => 'Inkoop- of bidprijs',

@@ -242,4 +242,26 @@ class PricingTest extends TestCase
         $this->assertSame(0, $list->sheet);
         $this->assertSame(1, $list->rows_imported);
     }
+
+    public function test_a_lydisplus_style_list_with_brand_and_mfpn_columns(): void
+    {
+        Storage::fake('local');
+        SupplierItem::create(['supplier_id' => $this->td->id, 'sku' => 'TD-2N', 'ean' => '8595159515656', 'mpn' => '9155071', 'brand' => '2N', 'is_listed' => true]);
+        Storage::disk('local')->put('price-lists/lydis.csv', "\u{FEFF}Debcode,Itemcode,Brand,Product name,EAN-13 Barcode,MFPN,Price,MSRP,Currency,VAT,Valid to,Updated\r\n"
+            ."16484,9155071,2N,\"2N Wedge backplate\",,9155071,\"30,183\",\"45,79\",EUR,21%,,28-9-2026 03:18:41\r\n"
+            ."16484,14232820,Spectralink,\"Spectralink 1 jaar Software Assurance 30 gebr, DECT Server 8\",,14232820,\"102,85\",\"121,00\",EUR,21%,,28-9-2026 03:18:41\r\n"
+            ."16484,QB13R,Samsung,\"Samsung KM24C-3\",8806094000000,KM24C-3,\"1757,507\",\"1.972,00\",EUR,21%,,28-9-2026 03:18:41\r\n");
+        $list = PriceList::create(['name' => 'LydisPlus', 'file_path' => 'price-lists/lydis.csv']);
+        $list->update(['columns' => PriceListImporter::guess(PriceListImporter::headers($list))]);
+
+        $this->assertSame(['ean' => 4, 'mpn' => 5, 'brand' => 2, 'description' => 3, 'msrp' => 7, 'purchase_price' => 6], $list->fresh()->columns);
+
+        (new ImportPriceList($list->id))->handle(app(PriceListImporter::class));
+
+        $list->refresh();
+        $this->assertSame(3, $list->rows_imported);
+        $this->assertSame('8595159515656', $list->items()->where('mpn', '9155071')->value('ean'));   // via MFPN + brand
+        $this->assertSame('1972.00', $list->items()->where('mpn', 'KM24C-3')->value('msrp'));
+        $this->assertNull($list->items()->where('mpn', '14232820')->value('ean'));               // a licence: no product
+    }
 }

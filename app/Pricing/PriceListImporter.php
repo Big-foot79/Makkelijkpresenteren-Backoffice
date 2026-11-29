@@ -17,7 +17,8 @@ class PriceListImporter
     /** Header words that point to a field; the first match wins. */
     private const GUESSES = [
         'ean' => ['ean', 'gtin', 'barcode', 'upc'],
-        'mpn' => ['mpn', 'part number', 'partnumber', 'part no', 'artikelnummer', 'artikelnr', 'art.nr', 'model', 'product code', 'productcode', 'sku'],
+        'mpn' => ['mpn', 'mfpn', 'mfr part', 'manufacturer part', 'fabrikantnummer', 'part number', 'partnumber', 'part no', 'artikelnummer', 'artikelnr', 'art.nr', 'model', 'product code', 'productcode', 'sku'],
+        'brand' => ['merk', 'brand', 'fabrikant', 'manufacturer', 'vendor'],
         'description' => ['omschrijving', 'description', 'productnaam', 'product name', 'naam', 'name'],
         'msrp' => ['adviesprijs', 'advies', 'msrp', 'rrp', 'srp', 'catalogus', 'list price', 'listprice', 'retail', 'consumentenprijs', 'bruto'],
         'purchase_price' => ['bid', 'netto', 'net price', 'nettoprijs', 'inkoop', 'dealer', 'special', 'project', 'reseller', 'price', 'prijs'],
@@ -105,6 +106,7 @@ class PriceListImporter
             $row = [
                 'ean' => Parse::ean($get('ean')),
                 'mpn' => Parse::text($get('mpn'), 100),
+                'brand' => Brands::canonical(Parse::text($get('brand'), 100)),
                 'description' => Parse::description($get('description'), 255),
                 'msrp' => Parse::decimal($get('msrp')),
                 'purchase_price' => Parse::decimal($get('purchase_price')),
@@ -162,14 +164,16 @@ class PriceListImporter
     private function resolveEansByMpn(array $rows, ?string $brand): array
     {
         $keysPerRow = [];
+        $rowBrands = [];
 
         foreach ($rows as $i => $row) {
             if ($row['ean'] !== null) {
                 continue;
             }
 
-            $keys = array_filter([$row['mpn'], self::modelFromDescription($row['description'], $brand)]);
+            $keys = array_filter([$row['mpn'], self::modelFromDescription($row['description'], $row['brand'] ?? $brand)]);
             $keysPerRow[$i] = array_values(array_unique(array_map(fn ($k) => mb_strtolower(trim($k)), $keys)));
+            $rowBrands[$i] = mb_strtolower((string) ($row['brand'] ?? $brand));
         }
 
         $allKeys = array_values(array_unique(array_merge([], ...array_values($keysPerRow))));
@@ -180,21 +184,29 @@ class PriceListImporter
                 ->whereNotNull('ean')
                 ->where('is_listed', true)
                 ->whereIn(DB::raw('lower(mpn)'), $chunk)
-                ->when($brand, fn ($q) => $q->whereRaw('lower(brand) = ?', [mb_strtolower((string) Brands::canonical($brand))]))
-                ->get(['mpn as k', 'ean'])
-                ->concat(DB::table('products')->whereNotNull('ean')->whereIn(DB::raw('lower(sku)'), $chunk)->get(['sku as k', 'ean']))
+                ->get(['mpn as k', 'ean', 'brand'])
+                ->concat(DB::table('products')->whereNotNull('ean')->whereIn(DB::raw('lower(sku)'), $chunk)->get(['sku as k', 'ean', 'brand']))
                 ->each(function ($hit) use (&$found) {
-                    $found[mb_strtolower($hit->k)][$hit->ean] = true;
+                    $found[mb_strtolower($hit->k)][$hit->ean] = mb_strtolower((string) $hit->brand);
                 });
         }
 
         foreach ($keysPerRow as $i => $keys) {
             $eans = [];
 
+            $rowBrand = (string) Brands::canonical($rowBrands[$i] ?? '');
+
             foreach ($keys as $key) {
                 // Short keys ("100", "A1") match too easily.
-                if (mb_strlen($key) >= 4) {
-                    $eans += $found[$key] ?? [];
+                if (mb_strlen($key) < 4) {
+                    continue;
+                }
+
+                // A known brand on both sides must agree.
+                foreach ($found[$key] ?? [] as $ean => $hitBrand) {
+                    if ($rowBrand === '' || $hitBrand === '' || mb_strtolower((string) Brands::canonical($hitBrand)) === mb_strtolower($rowBrand)) {
+                        $eans[$ean] = true;
+                    }
                 }
             }
 
