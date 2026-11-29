@@ -5,6 +5,7 @@ namespace App\Filament\Resources\WooProducts;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
 use App\Filament\Resources\WooProducts\Pages\ListWooProducts;
+use App\Jobs\TakeOverShopContent;
 use App\Models\JobRun;
 use App\Models\WooProduct;
 use App\Shop\ShopCatalog;
@@ -140,6 +141,7 @@ class WooProductResource extends Resource
     {
         $summary = JobRun::track('shop.accept_ean', 'EAN-voorstellen overnemen', fn (JobRun $run) => ShopCatalog::acceptSuggestions($wooIds, $run));
 
+        TakeOverShopContent::dispatch();
         Notification::make()->title($summary)->success()->send();
     }
 

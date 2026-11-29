@@ -5,23 +5,38 @@ namespace App\Filament\Resources\Products;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\ViewProduct;
+use App\Jobs\PublishProductContent;
 use App\Models\Product;
+use App\Models\ShopConnection;
+use App\Models\WooCategory;
 use App\Pricing\PurchasePrice;
 use App\Suppliers\StockAvailability;
 use App\Support\Parse;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 /** The backoffice's own products: what the shop sells, with price, purchase price and availability. */
@@ -51,18 +66,34 @@ class ProductResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
+        $counter = fn (int $max) => fn (?string $state) => mb_strlen((string) $state).' / '.$max.' tekens';
+
         return $schema
-            ->columns(2)
+            ->columns(3)
             ->components([
                 Section::make('Product')
-                    ->description('Naam, merk, SKU, teksten en afbeeldingen pas je voorlopig aan in WooCommerce. De backoffice gaat die beheren met de verrijking (fase 4).')
+                    ->columnSpan(2)
+                    ->columns(2)
+                    ->description('Wijzigingen in de inhoud worden een concept. Met "Publiceren" gaan ze naar de webshop.')
                     ->schema([
-                        TextInput::make('name')->label('Naam')->disabled()->dehydrated(false),
-                        TextInput::make('brand')->label('Merk')->disabled()->dehydrated(false),
-                        TextInput::make('sku')->label('SKU')->disabled()->dehydrated(false),
+                        TextInput::make('name')->label('Naam')->required()->maxLength(255)->columnSpanFull(),
+                        TextInput::make('brand')->label('Merk')->maxLength(100),
+                        TextInput::make('sku')
+                            ->label('SKU')
+                            ->maxLength(100)
+                            ->disabled(fn (?Product $record) => (bool) $record?->woo_id)
+                            ->helperText(fn (?Product $record) => $record?->woo_id ? 'De SKU van een product dat al in de shop staat, verandert niet.' : null),
+                        RichEditor::make('short_description')
+                            ->label('Korte omschrijving')
+                            ->toolbarButtons(['bold', 'italic', 'bulletList', 'link'])
+                            ->columnSpanFull(),
+                        RichEditor::make('description')
+                            ->label('Omschrijving')
+                            ->toolbarButtons(['h2', 'h3', 'bold', 'italic', 'bulletList', 'orderedList', 'link', 'undo', 'redo'])
+                            ->columnSpanFull(),
                     ]),
                 Section::make('Prijs in de webshop')
-                    ->description('Exclusief btw, zoals de webshop prijzen toont. Na opslaan gaat de prijs naar de webshop.')
+                    ->description('Exclusief btw. Een prijswijziging gaat direct naar de webshop, ook zonder publiceren.')
                     ->schema([
                         TextInput::make('webshop_price')->label('Prijs')->numeric()->prefix('€')->minValue(0),
                         TextInput::make('sale_price')
@@ -72,6 +103,59 @@ class ProductResource extends Resource
                             ->minValue(0)
                             ->lt('webshop_price')
                             ->helperText('Leeg = geen actie.'),
+                    ]),
+                Section::make('Afbeeldingen')
+                    ->columnSpan(2)
+                    ->description('De eerste is de hoofdafbeelding. Een nieuwe afbeelding geef je op als URL; de webshop downloadt hem bij het publiceren.')
+                    ->schema([
+                        Repeater::make('images')
+                            ->hiddenLabel()
+                            ->reorderable()
+                            ->columns(3)
+                            ->addActionLabel('Afbeelding toevoegen')
+                            ->itemLabel(fn (array $state) => isset($state['id']) ? 'In de webshop' : 'Nieuw')
+                            ->schema([
+                                TextEntry::make('preview')
+                                    ->hiddenLabel()
+                                    ->state(fn ($get) => filled($get('src')) ? new HtmlString('<img src="'.e($get('src')).'" alt="" style="max-height:80px;max-width:120px;object-fit:contain">') : null),
+                                TextInput::make('src')->label('URL')->url()->required()->columnSpan(2)
+                                    ->disabled(fn ($get) => filled($get('id')))->dehydrated(),
+                                TextInput::make('alt')->label('Alt-tekst')->columnSpanFull(),
+                                Hidden::make('id'),
+                            ]),
+                    ]),
+                Section::make('Indeling')
+                    ->schema([
+                        Select::make('categories')
+                            ->label('Categorieën')
+                            ->multiple()
+                            ->searchable()
+                            // Categories not (yet) in the local list stay selectable, so saving never drops them.
+                            ->options(fn (?Product $record) => WooCategory::query()->orderBy('path')->pluck('path', 'woo_id')->all()
+                                + collect($record?->categories ?? [])->mapWithKeys(fn ($id) => [$id => "Categorie {$id}"])->all())
+                            ->helperText('Uit de webshop; bijgewerkt bij elke nachtelijke controle.'),
+                    ]),
+                Section::make('Specificaties')
+                    ->columnSpan(2)
+                    ->description('De productattributen in de webshop. Attributen die in WooCommerce globaal zijn aangemaakt, houden hun koppeling.')
+                    ->schema([
+                        Repeater::make('specifications')
+                            ->hiddenLabel()
+                            ->reorderable()
+                            ->columns(3)
+                            ->addActionLabel('Specificatie toevoegen')
+                            ->schema([
+                                TextInput::make('name')->label('Naam')->required()->disabled(fn ($get) => filled($get('id')))->dehydrated(),
+                                TagsInput::make('options')->label('Waarde(n)')->required()->columnSpan(1),
+                                Toggle::make('visible')->label('Zichtbaar op productpagina')->default(true)->inline(false),
+                                Hidden::make('id'),
+                            ]),
+                    ]),
+                Section::make('SEO (Yoast)')
+                    ->schema([
+                        TextInput::make('focus_keyword')->label('Focus keyphrase')->maxLength(100),
+                        TextInput::make('seo_title')->label('SEO-titel')->maxLength(120)->live(onBlur: true)->helperText($counter(60)),
+                        Textarea::make('seo_description')->label('Metabeschrijving')->rows(3)->maxLength(320)->live(onBlur: true)->helperText($counter(160)),
                     ]),
             ]);
     }
@@ -136,11 +220,22 @@ class ProductResource extends Resource
                     ->label('Publicatie')
                     ->formatStateUsing(fn (?string $state) => Product::STATUSES[$state] ?? $state)
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('content_status')
+                    ->label('Inhoud')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state) => Product::CONTENT_STATUSES[$state] ?? 'Nog niet overgenomen')
+                    ->color(fn (?string $state) => ['published' => 'success', 'concept' => 'warning'][$state] ?? 'gray')
+                    ->placeholder('Nog niet overgenomen')
+                    ->toggleable(),
                 TextColumn::make('woo_synced_at')->label('Naar webshop')->since()->placeholder('nog niet')->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('availability')->label('Beschikbaarheid')->options(StockAvailability::STATUS_LABELS),
                 SelectFilter::make('status')->label('Publicatie')->options(Product::STATUSES),
+                SelectFilter::make('content_status')->label('Inhoud')->options(Product::CONTENT_STATUSES),
+                TernaryFilter::make('in_shop')
+                    ->label('In de webshop')
+                    ->queries(true: fn (Builder $q) => $q->whereNotNull('woo_id'), false: fn (Builder $q) => $q->whereNull('woo_id')),
                 SelectFilter::make('brand')
                     ->label('Merk')
                     ->multiple()
@@ -151,6 +246,29 @@ class ProductResource extends Resource
                 ViewAction::make(),
                 EditAction::make(),
             ]);
+    }
+
+    /** "Publiceren": the content (and for a new product: the product itself) goes to the shop. */
+    public static function publishAction(): Action
+    {
+        return Action::make('publish')
+            ->label(fn (Product $record) => $record->woo_id ? 'Publiceren' : 'Publiceren in de webshop')
+            ->icon(Heroicon::OutlinedCloudArrowUp)
+            ->visible(fn (Product $record) => ! $record->woo_id || $record->content_status !== 'published')
+            ->disabled(fn (Product $record) => ! ShopConnection::current()?->canWrite() || $record->webshop_price === null)
+            ->tooltip(fn (Product $record) => match (true) {
+                ! ShopConnection::current()?->canWrite() => 'Schrijven naar de webshop staat uit (Systeem → Webshop).',
+                $record->webshop_price === null => 'Vul eerst een webshopprijs in.',
+                default => null,
+            })
+            ->requiresConfirmation()
+            ->modalDescription(fn (Product $record) => $record->woo_id
+                ? 'Naam, teksten, afbeeldingen, specificaties, categorieën en SEO gaan naar de webshop en vervangen wat daar staat.'
+                : 'Het product wordt aangemaakt in de webshop en gepubliceerd, met prijs en beschikbaarheid.')
+            ->action(function (Product $record) {
+                PublishProductContent::dispatch($record->id);
+                Notification::make()->title('Publiceren gestart')->body('Volg de voortgang onder Werk → Runs.')->success()->send();
+            });
     }
 
     /** Expected purchase price for a product (cached per request by the scoped service). */

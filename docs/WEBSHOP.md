@@ -56,3 +56,28 @@ EAN / EAN nummer / GTIN / Barcode, of een metaveld (`_ean`, `_wpm_gtin_code`, `_
 
 Alleen zakelijke gegevens: nummer, status, totaal, bedrijfsnaam, regels en herkomst (UTM, landingspagina,
 gclid). Geen namen, e-mailadressen of adressen.
+
+## Productinhoud (fase 4)
+
+De backoffice beheert ook de inhoud van producten: naam, korte omschrijving en omschrijving,
+afbeeldingen, specificaties (WooCommerce-attributen), categorieën en Yoast-SEO (besluit van
+28 november 2026).
+
+**Overnemen.** Wordt een product gekoppeld, dan neemt de backoffice eenmalig de inhoud over die al in
+de shop staat. Dat gebeurt na "Koppeling uitvoeren", na het overnemen van een EAN-voorstel en bij
+de nachtelijke controle. Producten met eigen inhoud worden nooit overschreven. Voor de SEO-velden
+is de WordPress-plugin `wordpress/mp-backoffice-bridge` nodig.
+
+**Bewerken.** Wie de inhoud wijzigt, maakt er een *concept* van. Pas met **Publiceren** gaat de
+nieuwe inhoud naar de webshop en vervangt die wat daar staat. Een prijswijziging gaat wel meteen
+naar de shop, ook zonder publiceren.
+
+**Afbeeldingen.** Afbeeldingen die al in de shop staan, gaan mee met hun id en worden niet opnieuw
+geüpload. Een nieuwe afbeelding geef je op als URL; WooCommerce downloadt hem bij het publiceren.
+
+**Specificaties.** Globale attributen (pa_*) houden hun id, eigen attributen gaan op naam.
+
+**Nieuw product.** Kies bij een leveranciersartikel **Toevoegen aan webshop**. Er ontstaat dan een
+concept in de backoffice. Vul de prijs en de inhoud aan en kies **Publiceren in de webshop**. Het
+product wordt aangemaakt met SKU, prijs en EAN (GTIN), en daarna krijgt het meteen de juiste
+beschikbaarheid.

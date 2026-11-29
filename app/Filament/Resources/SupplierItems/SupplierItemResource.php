@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\SupplierItems;
 
+use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\Pages\ListSupplierItems;
 use App\Filament\Resources\SupplierItems\Pages\ViewSupplierItem;
 use App\Filament\Resources\SupplierItems\Schemas\SupplierItemInfolist;
 use App\Filament\Resources\SupplierItems\Tables\SupplierItemsTable;
+use App\Models\Product;
 use App\Models\SupplierItem;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -58,6 +61,35 @@ class SupplierItemResource extends Resource
     public static function table(Table $table): Table
     {
         return SupplierItemsTable::configure($table);
+    }
+
+    /** "Toevoegen aan webshop": a new backoffice product (concept) from this article, or the existing one with this EAN. */
+    public static function addToShopAction(): Action
+    {
+        return Action::make('add_to_shop')
+            ->label(fn (SupplierItem $record) => self::existingProduct($record) ? 'Bekijk product' : 'Toevoegen aan webshop')
+            ->icon(fn (SupplierItem $record) => self::existingProduct($record) ? Heroicon::OutlinedCube : Heroicon::OutlinedPlusCircle)
+            ->visible(fn (SupplierItem $record) => filled($record->ean))
+            ->url(fn (SupplierItem $record) => ($p = self::existingProduct($record)) ? ProductResource::getUrl('view', ['record' => $p]) : null)
+            ->requiresConfirmation(fn (SupplierItem $record) => ! self::existingProduct($record))
+            ->modalDescription('Er komt een nieuw product (concept) in de backoffice. Vul prijs en inhoud aan en kies daarna "Publiceren in de webshop".')
+            ->action(function (SupplierItem $record, $livewire) {
+                $product = Product::create([
+                    'ean' => $record->ean,
+                    'name' => $record->description ?: trim($record->brand.' '.$record->mpn),
+                    'brand' => $record->brand,
+                    'sku' => $record->mpn,
+                    'status' => 'draft',
+                    'content_status' => 'concept',
+                ]);
+
+                $livewire->redirect(ProductResource::getUrl('edit', ['record' => $product]));
+            });
+    }
+
+    private static function existingProduct(SupplierItem $record): ?Product
+    {
+        return $record->ean ? Product::query()->where('ean', $record->ean)->first() : null;
     }
 
     public static function getPages(): array

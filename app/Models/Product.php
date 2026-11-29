@@ -22,6 +22,14 @@ class Product extends Model
     /** Sync bookkeeping and the daily availability are no product changes worth a history line. */
     protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at'];
 
+    /** Content fields: a change makes the content a concept again until it is published. */
+    public const CONTENT_FIELDS = ['name', 'short_description', 'description', 'images', 'specifications', 'categories', 'seo_title', 'seo_description', 'focus_keyword'];
+
+    public const CONTENT_STATUSES = [
+        'concept' => 'Concept',
+        'published' => 'Gepubliceerd',
+    ];
+
     public const STATUSES = [
         'publish' => 'Gepubliceerd',
         'draft' => 'Concept',
@@ -38,6 +46,10 @@ class Product extends Model
             'availability_updated_at' => 'datetime',
             'woo_synced_state' => 'array',
             'woo_synced_at' => 'datetime',
+            'images' => 'array',
+            'specifications' => 'array',
+            'categories' => 'array',
+            'content_published_at' => 'datetime',
         ];
     }
 
@@ -46,6 +58,11 @@ class Product extends Model
         static::saving(function (self $product) {
             if ($product->isDirty('brand')) {
                 $product->brand = Brands::canonical($product->brand);
+            }
+
+            // Edited content waits for "Publiceren"; taking it over from the shop sets the status itself.
+            if ($product->exists && $product->isDirty(self::CONTENT_FIELDS) && ! $product->isDirty('content_status')) {
+                $product->content_status = 'concept';
             }
         });
     }

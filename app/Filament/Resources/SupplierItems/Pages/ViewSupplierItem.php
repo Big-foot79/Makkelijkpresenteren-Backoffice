@@ -17,6 +17,7 @@ class ViewSupplierItem extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            SupplierItemResource::addToShopAction(),
             Action::make('favorite_brand')
                 ->label(fn (SupplierItem $record) => FavoriteBrand::isFavorite($record->brand)
                     ? $record->brand.' is favoriet'

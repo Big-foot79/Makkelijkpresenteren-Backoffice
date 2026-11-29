@@ -75,6 +75,36 @@ class ViewProduct extends ViewRecord
                             })
                             ->placeholder('—'),
                     ]),
+                Section::make('Inhoud')
+                    ->columnSpan(2)
+                    ->columns(2)
+                    ->schema([
+                        TextEntry::make('content_status')
+                            ->label('Status')
+                            ->badge()
+                            ->formatStateUsing(fn (?string $state) => Product::CONTENT_STATUSES[$state] ?? 'Nog niet overgenomen uit de webshop')
+                            ->color(fn (?string $state) => ['published' => 'success', 'concept' => 'warning'][$state] ?? 'gray')
+                            ->placeholder('Nog niet overgenomen uit de webshop'),
+                        TextEntry::make('content_published_at')->label('Laatst gepubliceerd')->since()->placeholder('—'),
+                        TextEntry::make('images')
+                            ->label('Afbeeldingen')
+                            ->columnSpanFull()
+                            ->state(fn (Product $record) => $record->images
+                                ? new HtmlString(collect($record->images)->take(6)->map(fn ($i) => '<img src="'.e($i['src'] ?? '').'" alt="" style="height:64px;width:64px;object-fit:contain;display:inline-block;margin-right:6px;border:1px solid #eee;border-radius:4px">')->implode(''))
+                                : null)
+                            ->placeholder('Geen afbeeldingen'),
+                        TextEntry::make('short_description')->label('Korte omschrijving')->html()->columnSpanFull()->placeholder('—'),
+                        TextEntry::make('seo')
+                            ->label('SEO')
+                            ->columnSpanFull()
+                            ->state(fn (Product $record) => new HtmlString(
+                                '<b>'.e($record->seo_title ?: '(geen SEO-titel)').'</b><br>'.e($record->seo_description ?: '(geen metabeschrijving)')
+                                .($record->focus_keyword ? '<br><span class="text-gray-500">Focus: '.e($record->focus_keyword).'</span>' : '')
+                            )),
+                        TextEntry::make('specs_count')
+                            ->label('Specificaties')
+                            ->state(fn (Product $record) => count($record->specifications ?? []).' specificaties, '.count($record->categories ?? []).' categorieën'),
+                    ]),
                 Section::make('Beschikbaarheid')
                     ->columnSpan(2)
                     ->schema([
@@ -176,7 +206,8 @@ class ViewProduct extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            EditAction::make()->label('Prijs aanpassen'),
+            ProductResource::publishAction(),
+            EditAction::make()->label('Bewerken'),
             Action::make('open_shop')
                 ->label('In de webshop')
                 ->icon(Heroicon::OutlinedArrowTopRightOnSquare)

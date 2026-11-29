@@ -26,5 +26,7 @@ class LinkShopProducts implements ShouldBeUnique, ShouldQueue
             work: fn (JobRun $run) => ShopCatalog::forCurrentShop()->link($run),
             subject: ShopConnection::current(),
         );
+
+        TakeOverShopContent::dispatch();
     }
 }

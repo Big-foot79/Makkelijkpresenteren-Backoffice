@@ -81,6 +81,8 @@ class SearchProducts extends Tool
                     'availability_label' => $p->availabilityLabel(),
                     'expected_date' => $p->availability_date?->toDateString(),
                     'woo_id' => $p->woo_id,
+                    'content_status' => $p->content_status,
+                    'seo_title' => $p->seo_title,
                     'shop_url' => $p->wooProduct?->permalink,
                     'shop_now' => $p->wooProduct ? $sync->mirrorState($p->wooProduct) : null,
                     'synced_at' => $p->woo_synced_at?->toIso8601String(),

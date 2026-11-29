@@ -92,6 +92,36 @@ class WooProductData
         return $state;
     }
 
+    /**
+     * The product content as WooCommerce has it, in the shape the backoffice stores it
+     * (used once to take over the existing content of linked products).
+     */
+    public function content(): array
+    {
+        $seo = $this->raw['mp_seo'] ?? null; // only with the Backoffice Bridge plugin
+
+        return [
+            'name' => html_entity_decode((string) ($this->raw['name'] ?? ''), ENT_QUOTES),
+            'short_description' => ($this->raw['short_description'] ?? '') ?: null,
+            'description' => ($this->raw['description'] ?? '') ?: null,
+            'images' => array_values(array_map(fn ($i) => array_filter([
+                'id' => $i['id'] ?? null,
+                'src' => $i['src'] ?? null,
+                'alt' => ($i['alt'] ?? '') ?: null,
+            ], fn ($v) => $v !== null), $this->raw['images'] ?? [])),
+            'specifications' => array_values(array_map(fn ($a) => [
+                'id' => (int) ($a['id'] ?? 0),
+                'name' => (string) ($a['name'] ?? ''),
+                'options' => array_values(array_map('strval', $a['options'] ?? [])),
+                'visible' => (bool) ($a['visible'] ?? true),
+            ], $this->raw['attributes'] ?? [])),
+            'categories' => array_values(array_map(fn ($c) => (int) $c['id'], $this->raw['categories'] ?? [])),
+            'seo_title' => is_array($seo) ? (($seo['title'] ?? '') ?: null) : null,
+            'seo_description' => is_array($seo) ? (($seo['description'] ?? '') ?: null) : null,
+            'focus_keyword' => is_array($seo) ? (($seo['focus_keyword'] ?? '') ?: null) : null,
+        ];
+    }
+
     /** Attributes for the woo_products mirror. */
     public function mirror(): array
     {

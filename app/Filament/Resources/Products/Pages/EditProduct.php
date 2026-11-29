@@ -19,6 +19,12 @@ class EditProduct extends EditRecord
         }
     }
 
+    protected function getHeaderActions(): array
+    {
+        // Save what is on screen first, so the latest version is published.
+        return [ProductResource::publishAction()->before(fn () => $this->save(shouldRedirect: false, shouldSendSavedNotification: false))];
+    }
+
     protected function getRedirectUrl(): string
     {
         return ProductResource::getUrl('view', ['record' => $this->record]);

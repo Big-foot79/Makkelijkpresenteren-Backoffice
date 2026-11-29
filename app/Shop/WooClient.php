@@ -76,6 +76,22 @@ class WooClient
      * @param  list<array{id: int}>  $updates
      * @return array<int, array>
      */
+    /** Create (POST) a resource, e.g. a new product. Refuses unless the connection is active. */
+    public function create(string $path, array $data): array
+    {
+        $this->assertWritable();
+
+        return $this->send('post', $path, $data)->json() ?? [];
+    }
+
+    /** Update (PUT) one resource, e.g. products/123. Refuses unless the connection is active. */
+    public function update(string $path, array $data): array
+    {
+        $this->assertWritable();
+
+        return $this->send('put', $path, $data)->json() ?? [];
+    }
+
     public function batchUpdateProducts(array $updates): array
     {
         $this->assertWritable();
