@@ -2,10 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Enrichment\AiClient;
 use App\Models\Setting;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -17,7 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
-/** Backoffice settings for administrators: Icecat now, the AI connection in phase 4c. */
+/** Backoffice settings for administrators: Icecat and the AI connection. */
 class Settings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
@@ -33,6 +35,12 @@ class Settings extends Page
         'icecat.username' => false,
         'icecat.language' => false,
         'icecat.app_key' => true,
+        'ai.provider' => false,
+        'ai.anthropic_key' => true,
+        'ai.anthropic_model' => false,
+        'ai.openai_key' => true,
+        'ai.openai_model' => false,
+        'ai.instructions' => false,
     ];
 
     public ?array $data = [];
@@ -71,6 +79,40 @@ class Settings extends Page
                             ->revealable()
                             ->placeholder(fn () => Setting::isSet('icecat.app_key') ? 'Ingesteld (leeg laten om te houden)' : 'Niet nodig voor Open Icecat')
                             ->helperText('Met een betaald Full Icecat-account: te vinden op "Mijn Profiel" bij Icecat. Versleuteld opgeslagen.')
+                            ->columnSpanFull(),
+                    ]),
+                Section::make('AI-teksten')
+                    ->description('Voor de productomschrijving en SEO-teksten. Sleutels worden versleuteld opgeslagen en nooit getoond.')
+                    ->columns(2)
+                    ->schema([
+                        Select::make('ai.provider')
+                            ->label('Model')
+                            ->options(AiClient::PROVIDERS)
+                            ->placeholder('Uit')
+                            ->live()
+                            ->columnSpanFull(),
+                        TextInput::make('ai.anthropic_key')
+                            ->label('Anthropic API-sleutel')
+                            ->password()->revealable()
+                            ->placeholder(fn () => Setting::isSet('ai.anthropic_key') ? 'Ingesteld (leeg laten om te houden)' : null)
+                            ->visible(fn ($get) => $get('ai.provider') === 'anthropic'),
+                        TextInput::make('ai.anthropic_model')
+                            ->label('Claude-model')
+                            ->placeholder(AiClient::DEFAULT_MODELS['anthropic'])
+                            ->visible(fn ($get) => $get('ai.provider') === 'anthropic'),
+                        TextInput::make('ai.openai_key')
+                            ->label('OpenAI API-sleutel')
+                            ->password()->revealable()
+                            ->placeholder(fn () => Setting::isSet('ai.openai_key') ? 'Ingesteld (leeg laten om te houden)' : null)
+                            ->visible(fn ($get) => $get('ai.provider') === 'openai'),
+                        TextInput::make('ai.openai_model')
+                            ->label('OpenAI-model')
+                            ->placeholder(AiClient::DEFAULT_MODELS['openai'])
+                            ->visible(fn ($get) => $get('ai.provider') === 'openai'),
+                        Textarea::make('ai.instructions')
+                            ->label('Extra instructies voor de teksten')
+                            ->rows(4)
+                            ->placeholder('Bijv.: spreek de lezer aan met "u"; noem bij displays altijd of ze geschikt zijn voor 24/7-gebruik.')
                             ->columnSpanFull(),
                     ]),
             ]);

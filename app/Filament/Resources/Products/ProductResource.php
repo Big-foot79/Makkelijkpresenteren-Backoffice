@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\Products;
 
+use App\Enrichment\AiClient;
+use App\Enrichment\AiWriter;
 use App\Enrichment\Enricher;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\ViewProduct;
 use App\Jobs\EnrichProduct;
 use App\Jobs\PublishProductContent;
+use App\Jobs\WriteProductTexts;
 use App\Models\Product;
 use App\Models\ShopConnection;
 use App\Models\WooCategory;
@@ -297,6 +300,28 @@ class ProductResource extends Resource
             ->action(function (Product $record, array $data) {
                 EnrichProduct::dispatch($record->id, $data['parts'], (bool) $data['replace'], (bool) $data['refresh']);
                 Notification::make()->title('Verrijken gestart')->body('Ververs de pagina als de run onder Werk → Runs klaar is.')->success()->send();
+            });
+    }
+
+    /** "Teksten schrijven met AI": description, short description and SEO as a concept. */
+    public static function writeTextsAction(): Action
+    {
+        return Action::make('write_texts')
+            ->label('Teksten schrijven met AI')
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->color('gray')
+            ->visible(fn () => AiClient::configured())
+            ->modalDescription('Op basis van de Icecat-gegevens en de specificaties. Het resultaat wordt een concept; de huidige tekst blijft terug te vinden in de wijzigingshistorie.')
+            ->schema([
+                CheckboxList::make('parts')
+                    ->label('Wat schrijven')
+                    ->options(AiWriter::PARTS)
+                    ->default(array_keys(AiWriter::PARTS))
+                    ->required(),
+            ])
+            ->action(function (Product $record, array $data) {
+                WriteProductTexts::dispatch($record->id, $data['parts']);
+                Notification::make()->title('AI schrijft de teksten')->body('Dit duurt meestal een halve minuut. Ververs daarna de pagina.')->success()->send();
             });
     }
 

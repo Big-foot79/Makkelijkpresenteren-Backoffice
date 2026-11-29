@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Enrichment;
+
+use App\Models\IcecatSheet;
+use App\Models\JobRun;
+use App\Models\Product;
+use App\Models\Setting;
+use App\Models\WooCategory;
+
+/**
+ * Writes the product texts with AI, based on the n8n prompt (docs/VERRIJKING.md): only from the data
+ * given, neutral and factual, correct Dutch. The result is a concept for approval.
+ */
+class AiWriter
+{
+    public const PARTS = [
+        'description' => 'Omschrijving',
+        'short_description' => 'Korte omschrijving',
+        'seo' => 'SEO-titel, metabeschrijving en focus keyphrase',
+    ];
+
+    private const SYSTEM = <<<'TXT'
+        Je bent technisch contentspecialist en SEO-expert voor makkelijkpresenteren.nl, een Nederlandse
+        webshop voor audiovisuele apparatuur (displays, projectoren, videoconferencing, montage) voor
+        zakelijke klanten en onderwijs.
+
+        Regels:
+        - Schrijf in correct, zakelijk Nederlands. Neutraal en feitelijk, geen superlatieven of marketingtaal.
+        - Gebruik uitsluitend de aangeleverde productgegevens. Verzin geen specificaties, prijzen,
+          garanties of eigenschappen. Ontbreekt iets, laat het weg.
+        - Noem geen prijzen, voorraad of levertijden.
+
+        Antwoord met alleen één JSON-object, zonder uitleg eromheen, met deze sleutels:
+        - "html_description": HTML met <h2>Productbeschrijving</h2> en een samenvatting van 2 tot 4 zinnen,
+          dan <h3>Belangrijkste kenmerken</h3> met een <ul> van 3 tot 5 punten, dan
+          <h3>Technische toelichting</h3> met 1 of 2 alinea's. Is er een fabrikant-URL, sluit dan af met
+          <p><a href="URL" target="_blank" rel="noopener">Meer informatie bij de fabrikant</a></p>.
+          Alleen de tags h2, h3, p, ul, li, strong, a.
+        - "short_description": 1 of 2 zinnen, zonder HTML.
+        - "focus_keyphrase": 2 tot 5 woorden die letterlijk in de productgegevens voorkomen (meestal merk + model of producttype).
+        - "seo_title": hoogstens 60 tekens, met de focus keyphrase.
+        - "seo_description": hoogstens 155 tekens, met de focus keyphrase.
+        TXT;
+
+    public function __construct(private readonly AiClient $ai) {}
+
+    /** @param list<string> $parts keys of PARTS */
+    public function write(Product $product, JobRun $run, array $parts = ['description', 'short_description', 'seo']): string
+    {
+        $answer = $this->ai->json($this->system(), $this->input($product));
+        $run->info('Model: '.AiClient::provider().' / '.AiClient::model());
+
+        $changes = [];
+
+        if (in_array('description', $parts, true) && filled($answer['html_description'] ?? null)) {
+            $changes['description'] = self::cleanHtml((string) $answer['html_description']);
+        }
+
+        if (in_array('short_description', $parts, true) && filled($answer['short_description'] ?? null)) {
+            $changes['short_description'] = '<p>'.e(strip_tags((string) $answer['short_description'])).'</p>';
+        }
+
+        if (in_array('seo', $parts, true)) {
+            $changes += array_filter([
+                'focus_keyword' => self::plain($answer['focus_keyphrase'] ?? null, 100),
+                'seo_title' => self::plain($answer['seo_title'] ?? null, 120),
+                'seo_description' => self::plain($answer['seo_description'] ?? null, 320),
+            ]);
+
+            foreach (['seo_title' => 60, 'seo_description' => 160] as $field => $max) {
+                if (isset($changes[$field]) && mb_strlen($changes[$field]) > $max) {
+                    $run->warning("{$field} is ".mb_strlen($changes[$field])." tekens (advies: hoogstens {$max})");
+                }
+            }
+        }
+
+        if ($changes === []) {
+            return 'Het AI-antwoord bevatte geen bruikbare tekst';
+        }
+
+        $product->fill($changes + ['content_status' => 'concept'])->save();
+
+        return 'AI-teksten als concept: '.collect(array_keys($changes))->implode(', ');
+    }
+
+    private function system(): string
+    {
+        $extra = trim((string) Setting::read('ai.instructions'));
+
+        return self::SYSTEM.($extra !== '' ? "\n\nExtra instructies van de webshop:\n".$extra : '');
+    }
+
+    /** Everything the model may use, as plain text. */
+    public function input(Product $product): string
+    {
+        $icecat = $product->ean ? IcecatSheet::query()->where('ean', $product->ean)->first()?->read() : null;
+        $categories = WooCategory::query()->whereIn('woo_id', $product->categories ?? [])->pluck('path')->implode('; ');
+
+        $lines = array_filter([
+            'Productnaam: '.$product->name,
+            $product->brand ? 'Merk: '.$product->brand : null,
+            $product->sku ? 'Artikelnummer: '.$product->sku : null,
+            $categories ? 'Categorie in de webshop: '.$categories : null,
+            $icecat?->category() ? 'Categorie (Icecat): '.$icecat->category() : null,
+            $icecat?->longDescription() ? 'Omschrijving fabrikant: '.$icecat->longDescription() : null,
+            $icecat?->shortDescription() ? 'Korte omschrijving fabrikant: '.$icecat->shortDescription() : null,
+            $icecat && $icecat->bulletPoints() ? "Kenmerken:\n- ".implode("\n- ", $icecat->bulletPoints()) : null,
+            $icecat?->manufacturerUrl() ? 'Fabrikant-URL: '.$icecat->manufacturerUrl() : null,
+        ]);
+
+        $specs = collect($product->specifications ?? [])
+            ->map(fn ($a) => ($a['name'] ?? '').': '.implode(', ', (array) ($a['options'] ?? [])))
+            ->filter(fn ($line) => ! str_starts_with(mb_strtolower($line), 'ean'));
+
+        if ($specs->isEmpty() && $icecat) {
+            $specs = collect($icecat->features())->take(60)->map(fn ($v, $n) => "{$n}: {$v}")->values();
+        }
+
+        if ($specs->isNotEmpty()) {
+            $lines[] = "Specificaties:\n- ".$specs->implode("\n- ");
+        }
+
+        if (! $icecat && filled($product->description)) {
+            $lines[] = 'Huidige omschrijving (herschrijven): '.trim(strip_tags($product->description));
+        }
+
+        return implode("\n\n", $lines);
+    }
+
+    private static function cleanHtml(string $html): string
+    {
+        $html = strip_tags($html, '<h2><h3><p><ul><li><strong><a>');
+
+        // Links only to http(s), always opening in a new tab.
+        return preg_replace_callback('/<a\s[^>]*href="([^"]*)"[^>]*>/i', fn ($m) => str_starts_with($m[1], 'http')
+            ? '<a href="'.e($m[1]).'" target="_blank" rel="noopener">'
+            : '<a>', $html);
+    }
+
+    private static function plain(mixed $value, int $max): ?string
+    {
+        $text = trim(strip_tags((string) $value));
+
+        return $text !== '' ? mb_substr($text, 0, $max) : null;
+    }
+}

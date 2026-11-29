@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\SupplierItems;
 
+use App\Enrichment\AiClient;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\Pages\ListSupplierItems;
 use App\Filament\Resources\SupplierItems\Pages\ViewSupplierItem;
 use App\Filament\Resources\SupplierItems\Schemas\SupplierItemInfolist;
 use App\Filament\Resources\SupplierItems\Tables\SupplierItemsTable;
 use App\Jobs\EnrichProduct;
+use App\Jobs\WriteProductTexts;
 use App\Models\Product;
 use App\Models\SupplierItem;
 use BackedEnum;
@@ -18,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Bus;
 use UnitEnum;
 
 /** Read-only search through the full supplier catalogues. Written only by the imports. */
@@ -73,7 +76,7 @@ class SupplierItemResource extends Resource
             ->visible(fn (SupplierItem $record) => filled($record->ean))
             ->url(fn (SupplierItem $record) => ($p = self::existingProduct($record)) ? ProductResource::getUrl('view', ['record' => $p]) : null)
             ->requiresConfirmation(fn (SupplierItem $record) => ! self::existingProduct($record))
-            ->modalDescription('Er komt een nieuw product (concept) in de backoffice, dat meteen wordt gevuld vanuit Icecat. Vul de prijs aan, kijk de inhoud na en kies daarna "Publiceren in de webshop".')
+            ->modalDescription('Er komt een nieuw product (concept) in de backoffice, dat meteen wordt gevuld vanuit Icecat en, als die is ingesteld, door de AI van teksten wordt voorzien. Vul de prijs aan, kijk de inhoud na en kies daarna "Publiceren in de webshop".')
             ->action(function (SupplierItem $record, $livewire) {
                 $product = Product::create([
                     'ean' => $record->ean,
@@ -84,8 +87,11 @@ class SupplierItemResource extends Resource
                     'content_status' => 'concept',
                 ]);
 
-                // Fill the concept from Icecat right away.
-                EnrichProduct::dispatch($product->id);
+                // Fill the concept from Icecat right away, then let the AI write the texts (when set up).
+                Bus::chain(array_filter([
+                    new EnrichProduct($product->id),
+                    AiClient::configured() ? new WriteProductTexts($product->id) : null,
+                ]))->dispatch();
 
                 $livewire->redirect(ProductResource::getUrl('edit', ['record' => $product]));
             });

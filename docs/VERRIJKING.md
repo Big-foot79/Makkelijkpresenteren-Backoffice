@@ -119,3 +119,19 @@ Yoast-velden: `_yoast_wpseo_title`, `_yoast_wpseo_metadesc`, `_yoast_wpseo_focus
   gebruikt.
 - Nog te doen: `ICEcat-productsheets.xml.zip` van ALSO als tweede bron. Daarvoor eerst een
   voorbeeldbestand bekijken.
+
+**4c — AI-teksten** (klaar):
+- **Instellen.** Onder Systeem → Instellingen kies je Claude (Anthropic) of OpenAI, met een eigen
+  API-sleutel en optioneel een ander model. Standaard is dat `claude-sonnet-5-5` of `gpt-5.1`.
+  Sleutels worden versleuteld opgeslagen, nooit naar de browser gestuurd en nooit in de
+  wijzigingshistorie gezet. Een veld met "extra instructies" wordt aan de vaste prompt toegevoegd.
+- **Prompt.** Gebaseerd op die uit n8n: alleen aangeleverde gegevens, neutraal Nederlands. De
+  uitvoer is JSON met `html_description`, `short_description`, `focus_keyphrase`, `seo_title`
+  (≤ 60 tekens) en `seo_description` (≤ 155 tekens).
+- **Invoer.** Naam, merk, artikelnummer, webshopcategorie, de Icecat-omschrijving, bulletpoints en
+  fabrikant-URL, en de specificaties. Zonder Icecat herschrijft de AI de huidige omschrijving.
+- **Teksten schrijven met AI.** Deze knop staat op het productscherm. Je kiest welke delen. Het
+  resultaat is een concept, en de oude tekst blijft in de wijzigingshistorie. De HTML wordt
+  opgeschoond: alleen h2, h3, p, ul, li, strong en http(s)-links.
+- **Nieuw product.** Na "Toevoegen aan webshop" volgt eerst Icecat en daarna de AI, als die is
+  ingesteld.

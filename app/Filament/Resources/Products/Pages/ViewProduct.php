@@ -238,6 +238,7 @@ class ViewProduct extends ViewRecord
         return [
             ProductResource::publishAction(),
             ProductResource::enrichAction(),
+            ProductResource::writeTextsAction(),
             EditAction::make()->label('Bewerken'),
             Action::make('open_shop')
                 ->label('In de webshop')
