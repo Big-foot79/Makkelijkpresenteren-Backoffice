@@ -34,9 +34,15 @@ class Enricher
         $data = $sheet->read();
 
         if (! $data) {
-            $run->warning("Icecat: {$sheet->status}".($sheet->message ? " ({$sheet->message})" : ''));
+            if ($sheet->status === 'error') {
+                $run->warning("Icecat: {$sheet->message}");
+            }
 
-            return $sheet->status === 'not_found' ? 'Niet gevonden bij Icecat' : 'Icecat gaf een fout: '.$sheet->message;
+            return match ($sheet->status) {
+                'not_found' => 'Niet gevonden bij Icecat',
+                'full_only' => 'Alleen in Full Icecat (betaald): dit merk zit niet in Open Icecat',
+                default => 'Icecat gaf een fout: '.$sheet->message,
+            };
         }
 
         $changes = [];

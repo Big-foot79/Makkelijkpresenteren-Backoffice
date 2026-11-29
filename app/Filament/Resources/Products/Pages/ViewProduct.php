@@ -120,6 +120,7 @@ class ViewProduct extends ViewRecord
                                 return match ($sheet?->status) {
                                     'ok' => "{$sheet->title} · {$sheet->category} · opgehaald ".$sheet->fetched_at->diffForHumans(),
                                     'not_found' => 'Niet gevonden bij Icecat (opgevraagd '.$sheet->fetched_at->diffForHumans().')',
+                                    'full_only' => 'Alleen in Full Icecat (betaald); niet in Open Icecat',
                                     default => 'Fout: '.$sheet?->message,
                                 };
                             }),

@@ -32,6 +32,7 @@ class Settings extends Page
     public const KEYS = [
         'icecat.username' => false,
         'icecat.language' => false,
+        'icecat.app_key' => true,
     ];
 
     public ?array $data = [];
@@ -64,6 +65,13 @@ class Settings extends Page
                     ->schema([
                         TextInput::make('icecat.username')->label('Gebruikersnaam (shopname)')->required(),
                         Select::make('icecat.language')->label('Taal')->options(['NL' => 'Nederlands', 'EN' => 'Engels'])->required(),
+                        TextInput::make('icecat.app_key')
+                            ->label('App key (alleen Full Icecat)')
+                            ->password()
+                            ->revealable()
+                            ->placeholder(fn () => Setting::isSet('icecat.app_key') ? 'Ingesteld (leeg laten om te houden)' : 'Niet nodig voor Open Icecat')
+                            ->helperText('Met een betaald Full Icecat-account: te vinden op "Mijn Profiel" bij Icecat. Versleuteld opgeslagen.')
+                            ->columnSpanFull(),
                     ]),
             ]);
     }

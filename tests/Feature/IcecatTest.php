@@ -42,6 +42,10 @@ class IcecatTest extends TestCase
 
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
+            if ($query['GTIN'] === '5901234123457') {
+                return Http::response(['msg' => 'Error', 'Message' => 'Om toegang te krijgen tot de volledige Icecat-inhoud is een app_key vereist.'], 403);
+            }
+
             if ($query['GTIN'] !== self::EAN) {
                 return Http::response(['msg' => 'Error', 'Message' => 'The requested product is not present in the Icecat database'], 404);
             }
@@ -136,6 +140,9 @@ class IcecatTest extends TestCase
         $missing = app(Icecat::class)->sheet('8712345678906');
         $this->assertSame('not_found', $missing->status);
         $this->assertSame(2, $this->calls);
+
+        $this->assertSame('full_only', app(Icecat::class)->sheet('5901234123457')->status);
+        $this->calls--; // not counted below
 
         app(Icecat::class)->sheet(self::EAN, refresh: true);
         $this->assertSame(3, $this->calls);
