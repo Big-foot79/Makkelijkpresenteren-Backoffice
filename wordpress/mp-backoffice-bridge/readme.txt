@@ -1,6 +1,6 @@
 === Makkelijkpresenteren Backoffice Bridge ===
 Requires Plugins: woocommerce
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 
 1. Opent de Yoast SEO-velden van producten voor de backoffice via de WooCommerce REST API (veld "mp_seo").
 2. Toont de beschikbaarheid uit de backoffice op de productpagina, onder de prijs.

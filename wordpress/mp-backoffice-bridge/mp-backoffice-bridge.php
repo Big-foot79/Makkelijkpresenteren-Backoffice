@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Makkelijkpresenteren Backoffice Bridge
  * Description: Opens the Yoast SEO fields of products to the backoffice (WooCommerce REST API field "mp_seo") and shows the backoffice's availability on the product page.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -55,6 +55,9 @@ final class MP_Backoffice_Bridge
         if (get_option(self::OPTION, 'no') === 'yes') {
             add_action('woocommerce_single_product_summary', [self::class, 'print_availability'], 15);
             add_filter('woocommerce_get_stock_html', [self::class, 'replace_stock_html'], 10, 2);
+            // Themes that print their own stock text usually ask WooCommerce for it; answer with ours.
+            add_filter('woocommerce_get_availability_text', [self::class, 'availability_text'], 20, 2);
+            add_filter('woocommerce_get_availability_class', [self::class, 'availability_class'], 20, 2);
         }
     }
 
@@ -83,6 +86,18 @@ final class MP_Backoffice_Bridge
         echo self::availability_html($product); // escaped inside
     }
 
+    public static function availability_text(string $text, $product): string
+    {
+        return $product instanceof WC_Product && self::label($product) !== '' ? self::full_label($product) : $text;
+    }
+
+    public static function availability_class(string $class, $product): string
+    {
+        return $product instanceof WC_Product && self::label($product) !== ''
+            ? trim($class.' mp-availability mp-availability--'.sanitize_html_class((string) $product->get_meta('_mp_stock_status')))
+            : $class;
+    }
+
     /** Our text replaces WooCommerce's own stock line ("Beschikbaar via nabestelling"), so it is not shown twice. */
     public static function replace_stock_html(string $html, $product): string
     {
@@ -95,19 +110,12 @@ final class MP_Backoffice_Bridge
             return '';
         }
 
-        $label = self::label($product);
-
-        if ($label === '') {
+        if (self::label($product) === '') {
             return '';
         }
 
+        $label = self::full_label($product);
         $status = sanitize_html_class((string) $product->get_meta('_mp_stock_status'));
-        $date = (string) $product->get_meta('_mp_stock_next_date');
-        $timestamp = $date !== '' ? strtotime($date.' 12:00:00') : false;
-
-        if ($status === 'backorder' && $timestamp && $timestamp > time()) {
-            $label .= ', verwacht '.wp_date('j F', $timestamp);
-        }
 
         $colors = ['ample' => '#1a7f37', 'limited' => '#b35900', 'available' => '#1a7f37', 'backorder' => '#9a6700'];
 
@@ -117,6 +125,20 @@ final class MP_Backoffice_Bridge
             esc_attr($colors[$status] ?? 'inherit'),
             esc_html($label),
         );
+    }
+
+    /** The label plus the expected date for a backorder ("Op nalevering, verwacht 10 december"). */
+    private static function full_label(WC_Product $product): string
+    {
+        $label = self::label($product);
+        $date = (string) $product->get_meta('_mp_stock_next_date');
+        $timestamp = $date !== '' ? strtotime($date.' 12:00:00') : false;
+
+        if ($product->get_meta('_mp_stock_status') === 'backorder' && $timestamp && $timestamp > time()) {
+            $label .= ', verwacht '.wp_date('j F', $timestamp);
+        }
+
+        return $label;
     }
 
     private static function label(WC_Product $product): string
