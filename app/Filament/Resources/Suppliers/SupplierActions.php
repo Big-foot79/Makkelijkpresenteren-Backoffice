@@ -10,6 +10,8 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Number;
 use Throwable;
 
 /** Buttons shared by the supplier list and edit page. */
@@ -38,6 +40,36 @@ class SupplierActions
             ->label('Importeren')
             ->icon(Heroicon::OutlinedArrowDownTray)
             ->button();
+    }
+
+    /** All files on the supplier's server, each a download link (e.g. to look at a new file). */
+    public static function files(): Action
+    {
+        return Action::make('files')
+            ->label('Bestanden')
+            ->icon(Heroicon::OutlinedFolderOpen)
+            ->color('gray')
+            ->visible(fn () => auth()->user()?->isAdmin())
+            ->modalHeading(fn (Supplier $record) => "Bestanden bij {$record->name}")
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Sluiten')
+            ->modalContent(function (Supplier $record) {
+                try {
+                    $files = (new RemoteFiles($record))->listingWithDetails();
+                } catch (Throwable $e) {
+                    return new HtmlString('<p class="text-danger-600">'.e($e->getMessage()).'</p>');
+                }
+
+                usort($files, fn ($a, $b) => strcmp($a['path'], $b['path']));
+
+                $rows = collect($files)->map(fn ($f) => '<tr>'
+                    .'<td class="py-1 pr-4"><a class="text-primary-600 underline" href="'.e(route('suppliers.file', ['supplier' => $record, 'path' => $f['path']])).'">'.e($f['path']).'</a></td>'
+                    .'<td class="py-1 pr-4 text-right text-gray-500">'.($f['size'] !== null ? Number::fileSize($f['size'], 1) : '—').'</td>'
+                    .'<td class="py-1 text-gray-500">'.($f['modified'] ? date('d-m-Y H:i', $f['modified']) : '—').'</td>'
+                    .'</tr>')->implode('');
+
+                return new HtmlString($rows ? '<table class="w-full text-sm">'.$rows.'</table>' : '<p>Geen bestanden gevonden.</p>');
+            });
     }
 
     public static function testConnection(): Action

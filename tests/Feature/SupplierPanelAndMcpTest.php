@@ -18,16 +18,19 @@ use App\Models\Supplier;
 use App\Models\SupplierItem;
 use App\Models\SupplierStock;
 use App\Models\User;
+use App\Suppliers\Files\RemoteFiles;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
+use Tests\Concerns\SupplierFixtures;
 use Tests\TestCase;
 
 class SupplierPanelAndMcpTest extends TestCase
 {
     use RefreshDatabase;
+    use SupplierFixtures;
 
     private function seedItem(): SupplierItem
     {
@@ -180,5 +183,25 @@ class SupplierPanelAndMcpTest extends TestCase
             ->assertStructuredContentPath('items.0.stock_quantity', 12)
             ->assertStructuredContentPath('availability_by_ean.8712345678906.best_quantity', 12)
             ->assertSee('productId=1000001');
+    }
+
+    public function test_admins_can_download_a_file_from_the_supplier_server_and_staff_cannot(): void
+    {
+        $supplier = $this->supplierWithFiles('also', ['ICEcat-vendors.txt' => "id;naam\n1;Merk A\n"]);
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('suppliers.file', ['supplier' => $supplier, 'path' => 'ICEcat-vendors.txt']))
+            ->assertOk()
+            ->assertDownload('ICEcat-vendors.txt');
+
+        $this->get(route('suppliers.file', ['supplier' => $supplier, 'path' => '../.env']))->assertNotFound();
+
+        Livewire::test(EditSupplier::class, ['record' => $supplier->getRouteKey()])->assertActionVisible('files');
+        $this->assertSame('ICEcat-vendors.txt', (new RemoteFiles($supplier))->listingWithDetails()[0]['path']);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Staff]))
+            ->get(route('suppliers.file', ['supplier' => $supplier, 'path' => 'ICEcat-vendors.txt']))
+            ->assertForbidden();
     }
 }

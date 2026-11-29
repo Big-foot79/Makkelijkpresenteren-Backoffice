@@ -328,7 +328,8 @@ class ShopTest extends TestCase
             ->assertHasNoFormErrors();
 
         Queue::assertPushed(SyncShopProducts::class, fn ($job) => $job->productIds === [$product->id]);
-        $this->assertEquals(469, $product->changeHistory()->where('event', 'updated')->first()->new_values['webshop_price']);
+        $priceChange = $product->changeHistory()->where('event', 'updated')->get()->first(fn ($c) => isset($c->new_values['webshop_price']));
+        $this->assertEquals(469, $priceChange->new_values['webshop_price']);
     }
 
     public function test_staff_cannot_open_the_shop_connection(): void

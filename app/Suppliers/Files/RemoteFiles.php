@@ -164,6 +164,34 @@ class RemoteFiles
     }
 
     /** Lists the root of the server; used by the "Verbinding testen" button. */
+    /** For downloading one file through the panel (admin only), without storing it locally. */
+    public function readStream(string $path)
+    {
+        if (! in_array($path, $this->listing(), true)) {
+            throw new RuntimeException("Bestand niet gevonden: {$path}");
+        }
+
+        $stream = $this->disk()->readStream($path);
+
+        if ($stream === null) {
+            throw new RuntimeException("Downloaden mislukt: {$path}");
+        }
+
+        return $stream;
+    }
+
+    /** @return list<array{path: string, size: ?int, modified: ?int}> */
+    public function listingWithDetails(): array
+    {
+        $disk = $this->disk();
+
+        return array_map(fn (string $path) => [
+            'path' => $path,
+            'size' => rescue(fn () => $disk->size($path), null, false),
+            'modified' => rescue(fn () => $disk->lastModified($path), null, false),
+        ], $this->listing());
+    }
+
     public function listing(): array
     {
         return $this->disk()->files();

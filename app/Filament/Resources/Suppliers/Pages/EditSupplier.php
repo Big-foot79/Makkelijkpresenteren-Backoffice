@@ -14,6 +14,7 @@ class EditSupplier extends EditRecord
     {
         return [
             SupplierActions::testConnection(),
+            SupplierActions::files(),
             SupplierActions::imports(),
         ];
     }

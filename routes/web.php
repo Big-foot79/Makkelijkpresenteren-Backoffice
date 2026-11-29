@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SupplierFileController;
 use App\Http\Controllers\WooWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -10,3 +11,8 @@ Route::redirect('/', '/admin');
 Route::post('/webhooks/woocommerce', WooWebhookController::class)
     ->middleware('throttle:600,1')
     ->name('webhooks.woocommerce');
+
+// Download a file from a supplier's server (Leveranciers -> Bestanden). Administrators only.
+Route::get('/admin/leveranciers/{supplier}/bestand', SupplierFileController::class)
+    ->middleware(['auth'])
+    ->name('suppliers.file');
