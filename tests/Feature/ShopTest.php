@@ -9,6 +9,7 @@ use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\ShopConnections\Pages\EditShopConnection;
 use App\Filament\Resources\ShopConnections\ShopConnectionResource;
+use App\Filament\Resources\Tasks\TaskResource;
 use App\Filament\Resources\WooProducts\Pages\ListWooProducts;
 use App\Filament\Resources\WooProducts\WooProductResource;
 use App\Jobs\LinkShopProducts;
@@ -264,6 +265,10 @@ class ShopTest extends TestCase
         $this->assertTrue($task->subject->is($product));
         $this->assertSame('449.00', $task->data['fields']['regular_price']['shop']);
         $this->assertStringContainsString('backoffice 499.00, webshop 449.00', $task->description);
+
+        $this->actingAs(User::factory()->create());
+        $this->get(TaskResource::getUrl('view', ['record' => $task]))
+            ->assertOk()->assertSee('Product SCR-65')->assertSee('449.00')->assertDontSee('App\\Models\\Product', false);
 
         // Until someone decides, the sync leaves this product alone.
         $this->batches = [];
