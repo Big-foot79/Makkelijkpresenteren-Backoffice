@@ -7,6 +7,7 @@ use App\Filament\Resources\SupplierItems\Pages\ListSupplierItems;
 use App\Filament\Resources\SupplierItems\Pages\ViewSupplierItem;
 use App\Filament\Resources\SupplierItems\Schemas\SupplierItemInfolist;
 use App\Filament\Resources\SupplierItems\Tables\SupplierItemsTable;
+use App\Jobs\EnrichProduct;
 use App\Models\Product;
 use App\Models\SupplierItem;
 use BackedEnum;
@@ -72,7 +73,7 @@ class SupplierItemResource extends Resource
             ->visible(fn (SupplierItem $record) => filled($record->ean))
             ->url(fn (SupplierItem $record) => ($p = self::existingProduct($record)) ? ProductResource::getUrl('view', ['record' => $p]) : null)
             ->requiresConfirmation(fn (SupplierItem $record) => ! self::existingProduct($record))
-            ->modalDescription('Er komt een nieuw product (concept) in de backoffice. Vul prijs en inhoud aan en kies daarna "Publiceren in de webshop".')
+            ->modalDescription('Er komt een nieuw product (concept) in de backoffice, dat meteen wordt gevuld vanuit Icecat. Vul de prijs aan, kijk de inhoud na en kies daarna "Publiceren in de webshop".')
             ->action(function (SupplierItem $record, $livewire) {
                 $product = Product::create([
                     'ean' => $record->ean,
@@ -82,6 +83,9 @@ class SupplierItemResource extends Resource
                     'status' => 'draft',
                     'content_status' => 'concept',
                 ]);
+
+                // Fill the concept from Icecat right away.
+                EnrichProduct::dispatch($product->id);
 
                 $livewire->redirect(ProductResource::getUrl('edit', ['record' => $product]));
             });

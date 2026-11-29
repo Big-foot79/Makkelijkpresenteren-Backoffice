@@ -99,3 +99,23 @@ Yoast-velden: `_yoast_wpseo_title`, `_yoast_wpseo_metadesc`, `_yoast_wpseo_focus
    [LEVERANCIERS.md](LEVERANCIERS.md)); mogelijk met merken die Open Icecat niet heeft.
 8. **Attributenmapping beheren in een scherm** in plaats van in code, zodat een nieuw kenmerk geen
    aanpassing van de software vraagt.
+
+## Stand van de nieuwe opzet
+
+**4a — Productinhoud** (klaar): zie [WEBSHOP.md](WEBSHOP.md#productinhoud-fase-4).
+
+**4b — Icecat** (klaar, op Open Icecat):
+- De sheet wordt per EAN opgehaald via de Live API, met het account en de taal uit Systeem →
+  Instellingen. De hele sheet wordt bewaard, net als "niet gevonden". Na 30 dagen of op verzoek
+  wordt hij opnieuw opgevraagd.
+- **Verrijken met Icecat** op het productscherm. Je kiest welke delen (naam en teksten,
+  afbeeldingen, specificaties) en of bestaande inhoud overschreven mag worden. Standaard worden
+  alleen lege velden gevuld en ontbrekende specificaties toegevoegd. Het resultaat is altijd een
+  concept.
+- Een nieuw product (via "Toevoegen aan webshop") wordt meteen verrijkt. Daarbij vervangt de
+  Icecat-titel de omschrijving van de leverancier.
+- De attributenmapping staat in Webshop → Attributenmapping, beginnend met de tabel hierboven.
+  Het productscherm toont onder "Icecat" alle kenmerken, met de namen die je in de mapping
+  gebruikt.
+- Nog te doen: `ICEcat-productsheets.xml.zip` van ALSO als tweede bron. Daarvoor eerst een
+  voorbeeldbestand bekijken.

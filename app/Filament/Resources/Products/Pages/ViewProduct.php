@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products\Pages;
 
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
+use App\Models\IcecatSheet;
 use App\Models\Product;
 use App\Models\SupplierItem;
 use App\Pricing\PurchasePrice;
@@ -104,6 +105,34 @@ class ViewProduct extends ViewRecord
                         TextEntry::make('specs_count')
                             ->label('Specificaties')
                             ->state(fn (Product $record) => count($record->specifications ?? []).' specificaties, '.count($record->categories ?? []).' categorieën'),
+                    ]),
+                Section::make('Icecat')
+                    ->columnSpanFull()
+                    ->collapsible()
+                    ->collapsed()
+                    ->visible(fn (Product $record) => $record->ean && IcecatSheet::query()->where('ean', $record->ean)->exists())
+                    ->schema([
+                        TextEntry::make('icecat_status')
+                            ->label('Gevonden')
+                            ->state(function (Product $record) {
+                                $sheet = IcecatSheet::query()->where('ean', $record->ean)->first();
+
+                                return match ($sheet?->status) {
+                                    'ok' => "{$sheet->title} · {$sheet->category} · opgehaald ".$sheet->fetched_at->diffForHumans(),
+                                    'not_found' => 'Niet gevonden bij Icecat (opgevraagd '.$sheet->fetched_at->diffForHumans().')',
+                                    default => 'Fout: '.$sheet?->message,
+                                };
+                            }),
+                        TextEntry::make('icecat_features')
+                            ->label('Alle Icecat-kenmerken')
+                            ->helperText('Gebruik deze namen in de attributenmapping (Webshop → Attributenmapping).')
+                            ->state(function (Product $record) {
+                                $features = IcecatSheet::query()->where('ean', $record->ean)->first()?->read()?->features() ?? [];
+
+                                return $features ? new HtmlString('<table class="text-sm">'.collect($features)
+                                    ->map(fn ($v, $n) => '<tr><td class="pr-6 text-gray-500">'.e($n).'</td><td>'.e($v).'</td></tr>')->implode('').'</table>') : null;
+                            })
+                            ->placeholder('—'),
                     ]),
                 Section::make('Beschikbaarheid')
                     ->columnSpan(2)
@@ -207,6 +236,7 @@ class ViewProduct extends ViewRecord
     {
         return [
             ProductResource::publishAction(),
+            ProductResource::enrichAction(),
             EditAction::make()->label('Bewerken'),
             Action::make('open_shop')
                 ->label('In de webshop')

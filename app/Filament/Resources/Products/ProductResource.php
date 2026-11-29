@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Products;
 
+use App\Enrichment\Enricher;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\ViewProduct;
+use App\Jobs\EnrichProduct;
 use App\Jobs\PublishProductContent;
 use App\Models\Product;
 use App\Models\ShopConnection;
@@ -16,6 +18,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
@@ -268,6 +271,32 @@ class ProductResource extends Resource
             ->action(function (Product $record) {
                 PublishProductContent::dispatch($record->id);
                 Notification::make()->title('Publiceren gestart')->body('Volg de voortgang onder Werk → Runs.')->success()->send();
+            });
+    }
+
+    /** "Verrijken met Icecat": fill content from the Icecat sheet, as a concept. */
+    public static function enrichAction(): Action
+    {
+        return Action::make('enrich')
+            ->label('Verrijken met Icecat')
+            ->icon(Heroicon::OutlinedSparkles)
+            ->color('gray')
+            ->visible(fn (Product $record) => filled($record->ean))
+            ->modalDescription('Het resultaat wordt een concept; er gaat niets naar de webshop tot je publiceert.')
+            ->schema([
+                CheckboxList::make('parts')
+                    ->label('Wat vullen')
+                    ->options(Enricher::PARTS)
+                    ->default(array_keys(Enricher::PARTS))
+                    ->required(),
+                Toggle::make('replace')
+                    ->label('Ook velden overschrijven die al inhoud hebben')
+                    ->helperText('Uit: alleen lege velden vullen en ontbrekende specificaties toevoegen.'),
+                Toggle::make('refresh')->label('Icecat opnieuw opvragen (anders de bewaarde gegevens, tot 30 dagen oud)'),
+            ])
+            ->action(function (Product $record, array $data) {
+                EnrichProduct::dispatch($record->id, $data['parts'], (bool) $data['replace'], (bool) $data['refresh']);
+                Notification::make()->title('Verrijken gestart')->body('Ververs de pagina als de run onder Werk → Runs klaar is.')->success()->send();
             });
     }
 
