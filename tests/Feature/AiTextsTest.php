@@ -11,6 +11,8 @@ use App\Models\Change;
 use App\Models\JobRun;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Models\Supplier;
+use App\Models\SupplierItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -49,6 +51,7 @@ class AiTextsTest extends TestCase
         Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => "```json\n".json_encode(self::ANSWER)."\n```"]]])]);
 
         $product = $this->product();
+        SupplierItem::create(['supplier_id' => Supplier::where('code', 'tdsynnex')->sole()->id, 'sku' => 'TD-1', 'ean' => '4948570123537', 'description' => 'IIYAMA LH5041UHS', 'long_description' => '50" 4K display for 24/7 use', 'weight_kg' => 12.6]);
         (new WriteProductTexts($product->id))->handle(app(AiWriter::class));
 
         $product->refresh();
@@ -66,7 +69,10 @@ class AiTextsTest extends TestCase
             return $r->hasHeader('x-api-key', 'sk-ant-test')
                 && $r['model'] === 'claude-sonnet-5-5'
                 && str_contains($r['system'], 'Spreek de lezer aan met u.')
-                && str_contains($r['messages'][0]['content'], 'Resolutie: 3840 x 2160 Pixels');
+                && str_contains($r['messages'][0]['content'], 'Resolutie: 3840 x 2160 Pixels')
+                && str_contains($r['messages'][0]['content'], 'Omschrijving distributeur: 50" 4K display for 24/7 use')
+                && str_contains($r['messages'][0]['content'], 'Gewicht (distributeur): 12,6 kg')
+                && str_contains($r['system'], 'Verzin geen toepassingen');
         });
     }
 

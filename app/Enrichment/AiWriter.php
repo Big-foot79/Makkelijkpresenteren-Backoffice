@@ -6,6 +6,7 @@ use App\Models\IcecatSheet;
 use App\Models\JobRun;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Models\SupplierItem;
 use App\Models\WooCategory;
 
 /**
@@ -30,6 +31,8 @@ class AiWriter
         - Gebruik uitsluitend de aangeleverde productgegevens. Verzin geen specificaties, prijzen,
           garanties of eigenschappen. Ontbreekt iets, laat het weg.
         - Noem geen prijzen, voorraad of levertijden.
+        - Is er weinig informatie, houd de tekst dan kort. Verzin geen toepassingen, doelgroepen of
+          omgevingen (zoals onderwijs of retail) als die niet in de gegevens staan.
 
         Antwoord met alleen één JSON-object, zonder uitleg eromheen, met deze sleutels:
         - "html_description": HTML met <h2>Productbeschrijving</h2> en een samenvatting van 2 tot 4 zinnen,
@@ -108,6 +111,23 @@ class AiWriter
             $icecat && $icecat->bulletPoints() ? "Kenmerken:\n- ".implode("\n- ", $icecat->bulletPoints()) : null,
             $icecat?->manufacturerUrl() ? 'Fabrikant-URL: '.$icecat->manufacturerUrl() : null,
         ]);
+
+        // What the distributors say about it (TD Synnex has a long description of up to 1,000 characters).
+        $supplierInfo = $product->ean
+            ? SupplierItem::query()->with('supplier:id,name')->where('ean', $product->ean)->where('is_listed', true)->get()
+            : collect();
+
+        foreach ($supplierInfo->pluck('long_description')->merge($supplierInfo->pluck('description'))->filter()->unique()->take(3) as $text) {
+            $lines[] = 'Omschrijving distributeur: '.str($text)->limit(1000);
+        }
+
+        if ($category = $supplierInfo->pluck('category')->filter()->first()) {
+            $lines[] = 'Categorie (distributeur): '.$category;
+        }
+
+        if ($weight = $supplierInfo->pluck('weight_kg')->filter()->first()) {
+            $lines[] = 'Gewicht (distributeur): '.rtrim(rtrim(number_format((float) $weight, 2, ',', ''), '0'), ',').' kg';
+        }
 
         $specs = collect($product->specifications ?? [])
             ->map(fn ($a) => ($a['name'] ?? '').': '.implode(', ', (array) ($a['options'] ?? [])))
