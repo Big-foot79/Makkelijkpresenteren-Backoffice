@@ -2,8 +2,8 @@
 
 /**
  * Plugin Name: Makkelijkpresenteren Backoffice Bridge
- * Description: Opens the Yoast SEO fields of products to the backoffice through the WooCommerce REST API (field "mp_seo").
- * Version: 1.0.0
+ * Description: Opens the Yoast SEO fields of products to the backoffice (WooCommerce REST API field "mp_seo") and shows the backoffice's availability on the product page.
+ * Version: 1.1.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -23,6 +23,11 @@
  *
  * Only the keys sent are changed; null or "" clears a value (Yoast then uses its template).
  * Access follows the WooCommerce API key: reading needs read rights, writing needs read/write rights.
+ *
+ * Availability: the backoffice writes _mp_stock_status, _mp_stock_label and _mp_stock_next_date to each
+ * product. Under WooCommerce > Settings > Products > Inventory, "Beschikbaarheid uit de backoffice" shows
+ * that text on the product page, under the price ("Op nalevering, verwacht 10 december"). For themes with
+ * their own product template there is the shortcode [mp_beschikbaarheid].
  */
 defined('ABSPATH') || exit;
 
@@ -37,9 +42,86 @@ final class MP_Backoffice_Bridge
 
     private const NOINDEX_META = '_yoast_wpseo_meta-robots-noindex';
 
+    private const OPTION = 'mp_bridge_show_availability';
+
     public static function boot(): void
     {
         add_action('rest_api_init', [self::class, 'register_fields']);
+
+        // Availability on the product page.
+        add_filter('woocommerce_inventory_settings', [self::class, 'settings']);
+        add_shortcode('mp_beschikbaarheid', fn () => self::availability_html(wc_get_product(get_the_ID())));
+
+        if (get_option(self::OPTION, 'no') === 'yes') {
+            add_action('woocommerce_single_product_summary', [self::class, 'print_availability'], 15);
+            add_filter('woocommerce_get_stock_html', [self::class, 'replace_stock_html'], 10, 2);
+        }
+    }
+
+    /** WooCommerce > Settings > Products > Inventory: one switch. */
+    public static function settings(array $settings): array
+    {
+        $field = [
+            'title' => 'Beschikbaarheid uit de backoffice',
+            'desc' => 'Toon op de productpagina onder de prijs de beschikbaarheid uit de backoffice (bijv. "Ruim op voorraad", "Op nalevering, verwacht 10 december") in plaats van de standaard voorraadtekst.',
+            'id' => self::OPTION,
+            'type' => 'checkbox',
+            'default' => 'no',
+        ];
+
+        // Before the closing "sectionend" of the inventory section.
+        $end = array_key_last($settings);
+        array_splice($settings, $end, 0, [$field]);
+
+        return $settings;
+    }
+
+    public static function print_availability(): void
+    {
+        global $product;
+
+        echo self::availability_html($product); // escaped inside
+    }
+
+    /** Our text replaces WooCommerce's own stock line ("Beschikbaar via nabestelling"), so it is not shown twice. */
+    public static function replace_stock_html(string $html, $product): string
+    {
+        return $product instanceof WC_Product && self::label($product) !== '' ? '' : $html;
+    }
+
+    public static function availability_html($product): string
+    {
+        if (! $product instanceof WC_Product) {
+            return '';
+        }
+
+        $label = self::label($product);
+
+        if ($label === '') {
+            return '';
+        }
+
+        $status = sanitize_html_class((string) $product->get_meta('_mp_stock_status'));
+        $date = (string) $product->get_meta('_mp_stock_next_date');
+        $timestamp = $date !== '' ? strtotime($date.' 12:00:00') : false;
+
+        if ($status === 'backorder' && $timestamp && $timestamp > time()) {
+            $label .= ', verwacht '.wp_date('j F', $timestamp);
+        }
+
+        $colors = ['ample' => '#1a7f37', 'limited' => '#b35900', 'available' => '#1a7f37', 'backorder' => '#9a6700'];
+
+        return sprintf(
+            '<p class="mp-availability mp-availability--%1$s" style="font-weight:600;margin:.5em 0;color:%2$s">%3$s</p>',
+            esc_attr($status),
+            esc_attr($colors[$status] ?? 'inherit'),
+            esc_html($label),
+        );
+    }
+
+    private static function label(WC_Product $product): string
+    {
+        return trim((string) $product->get_meta('_mp_stock_label'));
     }
 
     public static function register_fields(): void
