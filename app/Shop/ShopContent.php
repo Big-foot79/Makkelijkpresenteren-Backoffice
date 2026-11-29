@@ -118,8 +118,8 @@ class ShopContent
         }
 
         DB::transaction(function () use ($product, $result) {
+            // Through the model, so the array cast encodes managed_meta (no json_encode here).
             $mirror = (new WooProductData($result))->mirror();
-            $mirror['managed_meta'] = json_encode($mirror['managed_meta']);
             $mirror['product_id'] = $product->id;
             $mirror['match_status'] = 'linked';
 

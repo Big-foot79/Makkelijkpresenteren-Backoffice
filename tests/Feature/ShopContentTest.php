@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\JobRunStatus;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ViewProduct;
 use App\Filament\Resources\Products\ProductResource;
@@ -18,9 +19,11 @@ use App\Models\User;
 use App\Models\WooCategory;
 use App\Models\WooProduct;
 use App\Shop\ShopContent;
+use App\Shop\ShopSync;
 use App\Shop\WooClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -185,6 +188,16 @@ class ShopContentTest extends TestCase
 
         $this->assertSame(555, $product->fresh()->woo_id);
         $this->assertSame('linked', WooProduct::where('woo_id', 555)->value('match_status'));
+
+        // The mirror is stored once-encoded and the follow-up sync works on it.
+        $this->assertIsArray(WooProduct::where('woo_id', 555)->sole()->managed_meta);
+        (new SyncShopProducts([$product->id]))->handle(app(ShopSync::class));
+        $this->assertSame('shop.sync', JobRun::latest('id')->value('type'));
+        $this->assertSame(JobRunStatus::Succeeded, JobRun::latest('id')->first()->status);
+
+        // A value that was stored twice-encoded by the earlier version is still read correctly.
+        DB::table('woo_products')->where('woo_id', 555)->update(['managed_meta' => json_encode(json_encode(['_mp_stock_label' => 'x']))]);
+        $this->assertSame(['_mp_stock_label' => 'x'], WooProduct::where('woo_id', 555)->sole()->managed_meta);
     }
 
     public function test_nothing_is_published_while_writing_is_off(): void

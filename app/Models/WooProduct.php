@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -26,10 +27,26 @@ class WooProduct extends Model
             'regular_price' => 'decimal:2',
             'sale_price' => 'decimal:2',
             'manage_stock' => 'boolean',
-            'managed_meta' => 'array',
             'woo_modified_at' => 'datetime',
             'fetched_at' => 'datetime',
         ];
+    }
+
+    /** Tolerates a value that was stored JSON-encoded twice (bug in the first phase-4a version). */
+    protected function managedMeta(): Attribute
+    {
+        return Attribute::make(
+            get: function ($value) {
+                $decoded = is_string($value) ? json_decode($value, true) : $value;
+
+                if (is_string($decoded)) {
+                    $decoded = json_decode($decoded, true);
+                }
+
+                return is_array($decoded) ? $decoded : [];
+            },
+            set: fn ($value) => is_array($value) ? json_encode($value) : $value,
+        );
     }
 
     public function product(): BelongsTo
