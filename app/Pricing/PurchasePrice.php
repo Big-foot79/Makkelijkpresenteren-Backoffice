@@ -75,7 +75,7 @@ class PurchasePrice
 
             $cheapest = $items->whereNotNull('net_price')->sortBy(fn ($i) => (float) $i->net_price)->first();
             $list = $cheapest ? ['price' => (float) $cheapest->net_price, 'supplier' => $cheapest->supplier, 'sku' => $cheapest->sku] : null;
-            $lists = $items->whereNotNull('net_price')->sortBy(fn ($i) => (float) $i->net_price)
+            $distributorPrices = $items->whereNotNull('net_price')->sortBy(fn ($i) => (float) $i->net_price)
                 ->map(fn ($i) => ['price' => (float) $i->net_price, 'supplier' => $i->supplier, 'sku' => $i->sku])->values()->all();
 
             $bidRow = $lists->whereNotNull('purchase_price')->sortBy(fn ($i) => (float) $i->purchase_price)->first();
@@ -125,7 +125,7 @@ class PurchasePrice
                     default => null,
                 },
                 'list' => $list,
-                'lists' => $lists,
+                'lists' => $distributorPrices,
                 'bid' => $bid,
                 'discount' => $discount,
             ]];
