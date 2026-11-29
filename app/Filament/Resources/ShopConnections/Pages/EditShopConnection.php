@@ -37,6 +37,11 @@ class EditShopConnection extends EditRecord
                                 "{$info['products']} producten",
                                 $info['gtin_field'] ? 'EAN-veld (GTIN) beschikbaar' : 'Let op: WooCommerce ouder dan 9.2, geen GTIN-veld; EAN wordt uit attribuut of meta gelezen',
                                 $info['prices_include_tax'] === 'yes' ? 'Prijzen in de shop zijn inclusief btw' : 'Prijzen in de shop zijn exclusief btw',
+                                match (true) {
+                                    $info['bridge'] && $info['yoast'] => 'Backoffice-brug actief, Yoast-velden bereikbaar',
+                                    $info['bridge'] => 'Backoffice-brug actief, maar Yoast staat niet aan',
+                                    default => 'Backoffice-brug niet gevonden: Yoast-velden nog niet bereikbaar',
+                                },
                             ])->implode(' · '))
                             ->success()
                             ->persistent()

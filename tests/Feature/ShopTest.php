@@ -30,6 +30,7 @@ use App\Models\User;
 use App\Models\WooOrder;
 use App\Models\WooProduct;
 use App\Shop\ShopSync;
+use App\Shop\WooClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -316,6 +317,7 @@ class ShopTest extends TestCase
         Livewire::test(EditShopConnection::class, ['record' => $this->shop->getRouteKey()])
             ->callAction('test')
             ->assertNotified('Verbinding gelukt: Testshop');
+        $this->assertFalse(WooClient::make($this->shop->fresh())->check()['bridge']);
         $this->assertSame('9.8.5', $this->shop->fresh()->woo_version);
 
         $this->shop->update(['is_active' => true]);

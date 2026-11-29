@@ -107,6 +107,9 @@ class WooClient
             'products' => (int) ($products->header('X-WP-Total') ?: 0),
             'gtin_field' => $version && version_compare($version, '9.2', '>='),
             'currency' => $status['settings']['currency'] ?? null,
+            // The Makkelijkpresenteren Backoffice Bridge plugin adds "mp_seo" to every product.
+            'bridge' => array_key_exists('mp_seo', $products->json()[0] ?? []),
+            'yoast' => (bool) ($products->json()[0]['mp_seo']['yoast_active'] ?? false),
             'prices_include_tax' => rescue(fn () => $this->get('settings/tax/woocommerce_prices_include_tax')['value'] ?? null, null, false),
         ];
     }
