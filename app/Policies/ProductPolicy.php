@@ -5,7 +5,7 @@ namespace App\Policies;
 use App\Models\Product;
 use App\Models\User;
 
-/** Everyone may look at and edit products (price, name); products come from linking, not by hand yet. */
+/** Everyone may look at and edit products; only concepts that are not in the shop can be deleted. */
 class ProductPolicy
 {
     public function viewAny(User $user): bool
@@ -28,9 +28,10 @@ class ProductPolicy
         return $user->is_active;
     }
 
+    /** Only a concept that never reached the shop; a shop product is phased out and archived instead. */
     public function delete(User $user, Product $product): bool
     {
-        return false;
+        return $user->is_active && $product->woo_id === null;
     }
 
     public function deleteAny(User $user): bool

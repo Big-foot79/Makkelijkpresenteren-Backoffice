@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Products\Pages;
 use App\Filament\Resources\Products\ProductResource;
 use App\Jobs\SyncShopProducts;
 use App\Models\ShopConnection;
+use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
 class EditProduct extends EditRecord
@@ -22,7 +23,10 @@ class EditProduct extends EditRecord
     protected function getHeaderActions(): array
     {
         // Save what is on screen first, so the latest version is published.
-        return [ProductResource::publishAction()->before(fn () => $this->save(shouldRedirect: false, shouldSendSavedNotification: false))];
+        return [
+            ProductResource::publishAction()->before(fn () => $this->save(shouldRedirect: false, shouldSendSavedNotification: false)),
+            DeleteAction::make()->label('Concept verwijderen'),
+        ];
     }
 
     protected function getRedirectUrl(): string

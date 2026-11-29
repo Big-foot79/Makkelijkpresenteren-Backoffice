@@ -227,4 +227,16 @@ class ShopContentTest extends TestCase
 
         Livewire::test(ViewProduct::class, ['record' => $product->getRouteKey()])->assertActionVisible('publish')->assertActionDisabled('publish');
     }
+
+    public function test_a_concept_can_be_deleted_but_a_shop_product_cannot(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $concept = Product::create(['ean' => '4548736143456', 'name' => 'Sony FWD-43XR35M2', 'content_status' => 'concept']);
+        $inShop = $this->linked();
+
+        Livewire::test(ViewProduct::class, ['record' => $concept->getRouteKey()])->callAction('delete');
+        $this->assertNull(Product::find($concept->id));
+
+        Livewire::test(ViewProduct::class, ['record' => $inShop->getRouteKey()])->assertActionHidden('delete');
+    }
 }

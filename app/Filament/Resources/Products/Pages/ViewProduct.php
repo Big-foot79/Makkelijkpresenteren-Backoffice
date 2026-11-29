@@ -11,6 +11,7 @@ use App\Pricing\PurchasePrice;
 use App\Shop\ShopSync;
 use App\Suppliers\StockAvailability;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
@@ -245,6 +246,9 @@ class ViewProduct extends ViewRecord
             ProductResource::enrichAction(),
             ProductResource::writeTextsAction(),
             EditAction::make()->label('Bewerken'),
+            DeleteAction::make()
+                ->label('Concept verwijderen')
+                ->modalDescription('Dit product staat nog niet in de webshop. Het verdwijnt uit de backoffice; het leveranciersartikel blijft gewoon bestaan.'),
             Action::make('open_shop')
                 ->label('In de webshop')
                 ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
