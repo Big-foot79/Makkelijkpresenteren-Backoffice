@@ -75,6 +75,8 @@ class PurchasePrice
 
             $cheapest = $items->whereNotNull('net_price')->sortBy(fn ($i) => (float) $i->net_price)->first();
             $list = $cheapest ? ['price' => (float) $cheapest->net_price, 'supplier' => $cheapest->supplier, 'sku' => $cheapest->sku] : null;
+            $lists = $items->whereNotNull('net_price')->sortBy(fn ($i) => (float) $i->net_price)
+                ->map(fn ($i) => ['price' => (float) $i->net_price, 'supplier' => $i->supplier, 'sku' => $i->sku])->values()->all();
 
             $bidRow = $lists->whereNotNull('purchase_price')->sortBy(fn ($i) => (float) $i->purchase_price)->first();
             $bid = $bidRow ? ['price' => (float) $bidRow->purchase_price, 'price_list' => $bidRow->list_name, 'price_list_id' => $bidRow->list_id, 'supplier' => $bidRow->supplier] : null;
@@ -113,7 +115,7 @@ class PurchasePrice
                 'label' => match ($source) {
                     'bid' => 'Prijslijst '.$bid['price_list'],
                     'discount' => sprintf('Adviesprijs € %s − %s%% (%s)%s', number_format($discount['msrp'], 2, ',', '.'), rtrim(rtrim(number_format($discount['percent'], 2, ',', ''), '0'), ','), $discount['brand'], $discount['supplier'] ? ' via '.$discount['supplier'] : ''),
-                    'list' => 'Inkoop '.$list['supplier'],
+                    'list' => 'Distributeur '.$list['supplier'],
                     default => null,
                 },
                 'supplier' => match ($source) {
@@ -123,6 +125,7 @@ class PurchasePrice
                     default => null,
                 },
                 'list' => $list,
+                'lists' => $lists,
                 'bid' => $bid,
                 'discount' => $discount,
             ]];

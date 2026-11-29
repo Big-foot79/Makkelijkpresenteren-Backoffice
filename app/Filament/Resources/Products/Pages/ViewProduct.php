@@ -79,10 +79,17 @@ class ViewProduct extends ViewRecord
                     ->columnSpan(2)
                     ->schema([
                         TextEntry::make('availability')
-                            ->label('In de webshop')
+                            ->label('Beschikbaarheid')
+                            // Calculated now, so it always matches the lines below; the sync stores it for the shop.
+                            ->state(fn (Product $record) => $record->ean
+                                ? (app(StockAvailability::class)->forEans([$record->ean])->get($record->ean)['status'] ?? 'unknown')
+                                : 'unknown')
                             ->badge()
-                            ->formatStateUsing(fn (?string $state) => StockAvailability::STATUS_LABELS[$state] ?? 'Nog niet berekend')
-                            ->color(fn (?string $state) => ProductResource::AVAILABILITY_COLORS[$state] ?? 'gray'),
+                            ->formatStateUsing(fn (?string $state) => StockAvailability::STATUS_LABELS[$state] ?? 'Onbekend')
+                            ->color(fn (?string $state) => ProductResource::AVAILABILITY_COLORS[$state] ?? 'gray')
+                            ->helperText(fn (Product $record, ?string $state) => $record->availability && $record->availability !== $state
+                                ? 'In de webshop nog: '.(StockAvailability::STATUS_LABELS[$record->availability] ?? $record->availability).'; wordt bij de volgende sync bijgewerkt.'
+                                : null),
                         TextEntry::make('suppliers')
                             ->label('Per leverancier')
                             ->state(fn (Product $record) => self::supplierLines($record))
@@ -99,11 +106,11 @@ class ViewProduct extends ViewRecord
                             ->state(fn (Product $record) => $record->wooProduct
                                 ? collect(app(ShopSync::class)->mirrorState($record->wooProduct))
                                     ->only(['regular_price', 'sale_price', 'stock_status', '_mp_stock_label'])
-                                    ->map(fn ($v, $k) => (ShopSync::FIELD_LABELS[$k] ?? $k).': '.($v === '' || $v === null ? 'leeg' : $v))
-                                    ->implode("\n")
+                                    ->map(fn ($v, $k) => e(ShopSync::FIELD_LABELS[$k] ?? $k).': '.($v === '' || $v === null ? 'leeg' : e($v)))
+                                    ->implode('<br>')
                                 : null)
-                            ->placeholder('—')
-                            ->extraAttributes(['class' => 'whitespace-pre-line']),
+                            ->html()
+                            ->placeholder('—'),
                         TextEntry::make('woo_synced_at')->label('Laatst bijgewerkt')->since()->placeholder('nog niet'),
                     ]),
             ]);
@@ -129,11 +136,15 @@ class ViewProduct extends ViewRecord
             $lines['discount'] = 'Merkkorting: '.$euro($d['price']).' (adviesprijs '.$euro($d['msrp']).' van '.e($d['msrp_from']).' − '.$d['percent'].'%)';
         }
 
-        if ($p['list']) {
-            $lines['list'] = 'Lijst: '.$euro($p['list']['price']).' bij '.e($p['list']['supplier']);
+        $html = collect($lines)->map(fn ($line, $key) => $key === $p['source'] ? "<b>{$line}</b>" : $line);
+
+        // Every distributor's price-list price, cheapest first.
+        foreach ($p['lists'] ?? [] as $i => $l) {
+            $line = 'Distributeur: '.$euro($l['price']).' bij '.e($l['supplier']);
+            $html->push($i === 0 && $p['source'] === 'list' ? "<b>{$line}</b>" : $line);
         }
 
-        return new HtmlString(collect($lines)->map(fn ($line, $key) => $key === $p['source'] ? "<b>{$line}</b>" : $line)->implode('<br>'));
+        return new HtmlString($html->implode('<br>'));
     }
 
     private static function supplierLines(Product $record): ?HtmlString

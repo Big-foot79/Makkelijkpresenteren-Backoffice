@@ -180,7 +180,7 @@ class PricingTest extends TestCase
         $this->get(BrandTermResource::getUrl())->assertOk()->assertSee('25%')->assertSee('TD Synnex');
         $this->get(PriceListResource::getUrl())->assertOk();
         $this->get(ProductResource::getUrl())->assertOk()->assertSee('750,00')->assertSee('merkkorting')->assertSee('31,8%');
-        $this->get(ProductResource::getUrl('view', ['record' => Product::sole()]))->assertOk()->assertSee('Merkkorting')->assertSee('Lijst');
+        $this->get(ProductResource::getUrl('view', ['record' => Product::sole()]))->assertOk()->assertSee('Merkkorting')->assertSee('Distributeur: € 800,00 bij TD Synnex', false);
     }
 
     public function test_only_admins_change_brand_agreements(): void
