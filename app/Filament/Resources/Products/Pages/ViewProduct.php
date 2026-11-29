@@ -102,6 +102,11 @@ class ViewProduct extends ViewRecord
                                 '<b>'.e($record->seo_title ?: '(geen SEO-titel)').'</b><br>'.e($record->seo_description ?: '(geen metabeschrijving)')
                                 .($record->focus_keyword ? '<br><span class="text-gray-500">Focus: '.e($record->focus_keyword).'</span>' : '')
                             )),
+                        TextEntry::make('manufacturer_url')
+                            ->label('Fabrikantpagina')
+                            ->url(fn (Product $record) => $record->manufacturer_url, shouldOpenInNewTab: true)
+                            ->limit(60)
+                            ->placeholder(fn (Product $record) => $record->manufacturer_checked_at ? 'Niet gevonden' : '—'),
                         TextEntry::make('specs_count')
                             ->label('Specificaties')
                             ->state(fn (Product $record) => count($record->specifications ?? []).' specificaties, '.count($record->categories ?? []).' categorieën'),

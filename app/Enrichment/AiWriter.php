@@ -46,11 +46,17 @@ class AiWriter
         - "seo_description": hoogstens 155 tekens, met de focus keyphrase.
         TXT;
 
-    public function __construct(private readonly AiClient $ai) {}
+    public function __construct(private readonly AiClient $ai, private readonly ManufacturerPage $pages) {}
 
     /** @param list<string> $parts keys of PARTS */
     public function write(Product $product, JobRun $run, array $parts = ['description', 'short_description', 'seo']): string
     {
+        // The manufacturer's page as an extra source (only on the brand's own website; see ManufacturerPage).
+        if (ManufacturerPage::domains($product->brand) !== [] && ManufacturerPage::available()
+            && (! $product->manufacturer_checked_at || $product->manufacturer_checked_at->lt(now()->subDays(30)))) {
+            $run->info($this->pages->lookup($product, $run));
+        }
+
         $answer = $this->ai->json($this->system(), $this->input($product));
         $run->info('Model: '.AiClient::provider().' / '.AiClient::model());
 
@@ -109,7 +115,8 @@ class AiWriter
             $icecat?->longDescription() ? 'Omschrijving fabrikant: '.$icecat->longDescription() : null,
             $icecat?->shortDescription() ? 'Korte omschrijving fabrikant: '.$icecat->shortDescription() : null,
             $icecat && $icecat->bulletPoints() ? "Kenmerken:\n- ".implode("\n- ", $icecat->bulletPoints()) : null,
-            $icecat?->manufacturerUrl() ? 'Fabrikant-URL: '.$icecat->manufacturerUrl() : null,
+            ($product->manufacturer_url ?? $icecat?->manufacturerUrl()) ? 'Fabrikant-URL: '.($product->manufacturer_url ?? $icecat->manufacturerUrl()) : null,
+            $product->manufacturer_text ? "Tekst van de productpagina van de fabrikant (gebruik alleen feiten over dit model):\n".$product->manufacturer_text : null,
         ]);
 
         // What the distributors say about it (TD Synnex has a long description of up to 1,000 characters).

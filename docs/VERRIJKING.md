@@ -135,3 +135,14 @@ Yoast-velden: `_yoast_wpseo_title`, `_yoast_wpseo_metadesc`, `_yoast_wpseo_focus
   opgeschoond: alleen h2, h3, p, ul, li, strong en http(s)-links.
 - **Nieuw product.** Na "Toevoegen aan webshop" volgt eerst Icecat en daarna de AI, als die is
   ingesteld.
+- **Fabrikantpagina als extra bron**, aan strikte regels gebonden:
+    1. Alleen voor merken waarvan onder Leveranciers → Merkafspraken een website is ingesteld,
+       bijvoorbeeld Sony → `pro.sony`.
+    2. Zoeken gaat via Google (SerpAPI) binnen die website: `"<SKU>" site:<domein>`.
+    3. Een resultaat telt alleen als het op dat domein staat (https) en als het modelnummer op
+       de pagina staat. Daarbij tellen spaties, streepjes en hoofdletters niet mee.
+    4. De tekst van de pagina (tot 6.000 tekens, zonder scripts en menu's) gaat mee naar de AI,
+       met de opdracht alleen feiten over dit model te gebruiken. De link komt onder de
+       omschrijving.
+    5. Elke 30 dagen wordt opnieuw gezocht. In de run staat welke pagina's zijn overgeslagen en
+       waarom.

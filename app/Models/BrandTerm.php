@@ -21,7 +21,10 @@ class BrandTerm extends Model
 
     protected function casts(): array
     {
-        return ['discount_percent' => 'decimal:2'];
+        return [
+            'discount_percent' => 'decimal:2',
+            'website_domains' => 'array',
+        ];
     }
 
     public function supplier(): BelongsTo

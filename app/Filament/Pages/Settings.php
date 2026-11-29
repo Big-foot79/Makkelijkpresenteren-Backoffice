@@ -41,6 +41,7 @@ class Settings extends Page
         'ai.openai_key' => true,
         'ai.openai_model' => false,
         'ai.instructions' => false,
+        'serpapi.key' => true,
     ];
 
     public ?array $data = [];
@@ -109,6 +110,12 @@ class Settings extends Page
                             ->label('OpenAI-model')
                             ->placeholder(AiClient::DEFAULT_MODELS['openai'])
                             ->visible(fn ($get) => $get('ai.provider') === 'openai'),
+                        TextInput::make('serpapi.key')
+                            ->label('SerpAPI-sleutel (Google-zoeken op fabrikantwebsites)')
+                            ->password()->revealable()
+                            ->placeholder(fn () => Setting::isSet('serpapi.key') ? 'Ingesteld (leeg laten om te houden)' : 'Optioneel')
+                            ->helperText('Alleen voor merken met een fabrikantwebsite onder Merkafspraken. Gebruik een nieuwe sleutel: de oude stond in n8n en in een chat.')
+                            ->columnSpanFull(),
                         Textarea::make('ai.instructions')
                             ->label('Extra instructies voor de teksten')
                             ->rows(4)

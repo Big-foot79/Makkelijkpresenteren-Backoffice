@@ -9,6 +9,7 @@ use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
@@ -18,7 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
-/** Per brand: the usual discount on the advice price. Used for the expected purchase price and margin. */
+/** Per brand: the usual discount on the advice price (expected purchase, margin) and the manufacturer's website (AI texts). */
 class BrandTermResource extends Resource
 {
     protected static ?string $model = BrandTerm::class;
@@ -54,6 +55,7 @@ class BrandTermResource extends Resource
                 ->suffix('%')
                 ->minValue(0)
                 ->maxValue(90)
+                ->default(0)
                 ->required()
                 ->helperText('Verwachte inkoop = adviesprijs × (1 − korting). De adviesprijs komt uit een ingelezen prijslijst of van TD Synnex.'),
             Select::make('supplier_id')
@@ -65,6 +67,10 @@ class BrandTermResource extends Resource
                 ->label('Bidprijzen komen')
                 ->options(BrandTerm::BID_SOURCES)
                 ->placeholder('Geen bids'),
+            TagsInput::make('website_domains')
+                ->label('Fabrikantwebsite(s)')
+                ->placeholder('bijv. pro.sony')
+                ->helperText('Alleen op deze website(s) zoekt de backoffice de productpagina voor de AI-teksten. Leeg = niet zoeken.'),
             Textarea::make('note')->label('Notitie')->rows(2),
         ]);
     }
@@ -85,6 +91,7 @@ class BrandTermResource extends Resource
                     ->label('Bids')
                     ->formatStateUsing(fn (?string $state) => BrandTerm::BID_SOURCES[$state] ?? $state)
                     ->placeholder('—'),
+                TextColumn::make('website_domains')->label('Website')->badge()->placeholder('—'),
                 TextColumn::make('note')->label('Notitie')->limit(60)->placeholder('—')->toggleable(),
             ])
             ->recordActions([
