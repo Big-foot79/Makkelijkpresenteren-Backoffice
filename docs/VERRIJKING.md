@@ -146,3 +146,15 @@ Yoast-velden: `_yoast_wpseo_title`, `_yoast_wpseo_metadesc`, `_yoast_wpseo_focus
        omschrijving.
     5. Elke 30 dagen wordt opnieuw gezocht. In de run staat welke pagina's zijn overgeslagen en
        waarom.
+
+**Inhoudscontrole** (Webshop → Inhoudscontrole). De controle draait elke nacht om 03:15 en is ook
+met de hand te starten. Ze werkt met vaste regels, zonder AI, en verandert zelf niets.
+- **Hoog:** een link naar een andere site dan de shop of een fabrikantwebsite uit Merkafspraken,
+  of een restant van AI of een sjabloon ("als AI", "{{", "lorem ipsum", "N/A").
+- **Middel:** een ander merk dat de shop verkoopt wordt genoemd in de tekst. Bij beugels is dat vaak
+  terecht; die bevinding kun je negeren. Ook dezelfde omschrijving bij meer dan één product valt hieronder.
+- **Laag:** een SEO-veld dat leeg of te lang is, of een focus keyphrase die niet in de SEO-titel staat.
+
+Een genegeerde bevinding blijft genegeerd zolang de tekst niet verandert. Een bevinding die is
+opgelost, verdwijnt bij de volgende controle. Vanuit de lijst kun je de producten laten herschrijven
+door de AI (als concept). Daarna publiceer je ze in één keer via Producten → selectie → Publiceren.

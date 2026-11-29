@@ -19,6 +19,7 @@ use App\Suppliers\StockAvailability;
 use App\Support\Parse;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\CheckboxList;
@@ -41,6 +42,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
@@ -241,7 +243,7 @@ class ProductResource extends Resource
                 SelectFilter::make('content_status')->label('Inhoud')->options(Product::CONTENT_STATUSES),
                 TernaryFilter::make('in_shop')
                     ->label('In de webshop')
-                    ->queries(true: fn (Builder $q) => $q->whereNotNull('woo_id'), false: fn (Builder $q) => $q->whereNull('woo_id')),
+                    ->queries(true: fn (Builder $query) => $query->whereNotNull('woo_id'), false: fn (Builder $query) => $query->whereNull('woo_id')),
                 SelectFilter::make('brand')
                     ->label('Merk')
                     ->multiple()
@@ -251,6 +253,32 @@ class ProductResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkAction::make('publish')
+                    ->label('Publiceren')
+                    ->icon(Heroicon::OutlinedCloudArrowUp)
+                    ->visible(fn () => (bool) ShopConnection::current()?->canWrite())
+                    ->requiresConfirmation()
+                    ->modalDescription('Concepten met een prijs gaan naar de webshop. Producten zonder prijs of zonder wijzigingen worden overgeslagen.')
+                    ->action(function (Collection $records) {
+                        $todo = $records->filter(fn (Product $p) => $p->webshop_price !== null && (! $p->woo_id || $p->content_status !== 'published'));
+                        $todo->each(fn (Product $p) => PublishProductContent::dispatch($p->id));
+                        Notification::make()->title("{$todo->count()} producten worden gepubliceerd")->body(($records->count() - $todo->count()).' overgeslagen.')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('rewrite')
+                    ->label('Teksten schrijven met AI')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->color('gray')
+                    ->visible(fn () => AiClient::configured())
+                    ->requiresConfirmation()
+                    ->modalDescription('Omschrijving, korte omschrijving en SEO worden opnieuw geschreven, als concept.')
+                    ->action(function (Collection $records) {
+                        $records->each(fn (Product $p) => WriteProductTexts::dispatch($p->id));
+                        Notification::make()->title("{$records->count()} producten worden herschreven")->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
             ]);
     }
 

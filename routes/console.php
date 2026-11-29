@@ -2,6 +2,7 @@
 
 use App\Jobs\ImportSupplierFeed;
 use App\Jobs\RefreshShopProducts;
+use App\Jobs\RunContentAudit;
 use App\Models\ShopConnection;
 use App\Models\Supplier;
 use Carbon\Carbon;
@@ -61,3 +62,9 @@ Schedule::job(new RefreshShopProducts(thenSync: true))
     ->timezone('Europe/Amsterdam')
     ->name('shop nightly check')
     ->when(fn () => rescue(fn () => (bool) ShopConnection::current()?->hasCredentials(), false, false));
+
+// Nightly content check (fixed rules, changes nothing): Webshop -> Inhoudscontrole.
+Schedule::job(new RunContentAudit)
+    ->dailyAt('03:15')
+    ->timezone('Europe/Amsterdam')
+    ->name('content audit');

@@ -36,7 +36,7 @@ class ItemsRelationManager extends RelationManager
                 TextColumn::make('purchase_price')->label('Inkoop/bid')->money('EUR', locale: 'nl')->placeholder('—')->sortable(),
             ])
             ->filters([
-                Filter::make('without_ean')->label('Zonder EAN')->query(fn (Builder $q) => $q->whereNull('ean')),
+                Filter::make('without_ean')->label('Zonder EAN')->query(fn (Builder $query) => $query->whereNull('ean')),
             ]);
     }
 }

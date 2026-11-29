@@ -103,8 +103,8 @@ class WooProductResource extends Resource
                 TernaryFilter::make('with_supplier')
                     ->label('Bij een leverancier')
                     ->queries(
-                        true: fn (Builder $q) => $q->where('supplier_matches', '>', 0),
-                        false: fn (Builder $q) => $q->where('supplier_matches', 0),
+                        true: fn (Builder $query) => $query->where('supplier_matches', '>', 0),
+                        false: fn (Builder $query) => $query->where('supplier_matches', 0),
                     ),
                 SelectFilter::make('status')->label('Publicatie')->options(['publish' => 'Gepubliceerd', 'draft' => 'Concept', 'private' => 'Privé', 'pending' => 'Ter beoordeling']),
             ])
