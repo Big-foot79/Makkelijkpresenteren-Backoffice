@@ -1,6 +1,6 @@
 === Makkelijkpresenteren Backoffice Bridge ===
 Requires Plugins: woocommerce
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 
 1. Opent de Yoast SEO-velden van producten voor de backoffice via de WooCommerce REST API (veld "mp_seo").
 2. Toont de beschikbaarheid uit de backoffice op de productpagina, onder de prijs.
@@ -13,3 +13,5 @@ Beschikbaarheid aanzetten: WooCommerce > Instellingen > Producten > Voorraad >
 gebruik dan de shortcode [mp_beschikbaarheid] in het productsjabloon.
 
 Controle Yoast: in de backoffice onder Systeem > Webshop op "Verbinding testen" klikken.
+
+3. Gearchiveerde producten (vanuit de backoffice) sturen met een 301 door naar de opvolger of de categorie.

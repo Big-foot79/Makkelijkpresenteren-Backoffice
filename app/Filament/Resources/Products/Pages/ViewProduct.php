@@ -12,6 +12,7 @@ use App\Pricing\PurchasePrice;
 use App\Shop\ShopSync;
 use App\Suppliers\StockAvailability;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Infolists\Components\TextEntry;
@@ -89,6 +90,17 @@ class ViewProduct extends ViewRecord
                             ->color(fn (?string $state) => ['published' => 'success', 'concept' => 'warning'][$state] ?? 'gray')
                             ->placeholder('Nog niet overgenomen uit de webshop'),
                         TextEntry::make('content_published_at')->label('Laatst gepubliceerd')->since()->placeholder('—'),
+                        TextEntry::make('lifecycle')
+                            ->label('Levenscyclus')
+                            ->state(fn (Product $record) => match (true) {
+                                $record->lifecycle === 'archived' => 'Gearchiveerd sinds '.$record->lifecycle_changed_at?->format('d-m-Y').($record->successor ? '; doorverwijzing naar '.$record->successor->name : '; doorverwijzing naar de categorie'),
+                                $record->lifecycle === 'phasing_out' => 'Uitgefaseerd sinds '.$record->lifecycle_changed_at?->format('d-m-Y').($record->successor ? '; opvolger '.$record->successor->name : ''),
+                                $record->phase_out_proposed_at !== null => 'Voorstel om uit te faseren: '.$record->phase_out_reason,
+                                $record->unavailable_since !== null && $record->unavailable_since->isPast() => 'Bij geen leverancier meer leverbaar sinds '.$record->unavailable_since->format('d-m-Y'),
+                                default => 'Actief',
+                            })
+                            ->color(fn (Product $record) => $record->phase_out_proposed_at || $record->lifecycle ? 'warning' : null)
+                            ->columnSpanFull(),
                         TextEntry::make('images')
                             ->label('Afbeeldingen')
                             ->columnSpanFull()
@@ -256,6 +268,12 @@ class ViewProduct extends ViewRecord
             ProductResource::smartEnrichAction(),
             ProductResource::applicationsAction(),
             EditAction::make()->label('Bewerken'),
+            ActionGroup::make([
+                ProductResource::phaseOutAction(),
+                ProductResource::dismissPhaseOutAction(),
+                ProductResource::archiveAction(),
+                ProductResource::reactivateAction(),
+            ])->label('Levenscyclus')->button()->color('gray')->icon(Heroicon::OutlinedArchiveBox),
             DeleteAction::make()
                 ->label('Concept verwijderen')
                 ->modalDescription('Dit product staat nog niet in de webshop. Het verdwijnt uit de backoffice; het leveranciersartikel blijft gewoon bestaan.'),

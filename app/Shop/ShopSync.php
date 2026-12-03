@@ -65,6 +65,7 @@ class ShopSync
 
         Product::query()
             ->whereNotNull('woo_id')
+            ->where(fn ($q) => $q->whereNull('lifecycle')->orWhere('lifecycle', '!=', 'archived')) // archived: left alone
             ->when($productIds !== null, fn ($q) => $q->whereIn('id', $productIds))
             ->with('wooProduct')
             ->chunkById(500, function (Collection $products) use ($run, $client, $dryRun, $blocked, &$stats, &$examples, &$byAvailability, &$toBackorder) {
@@ -170,7 +171,11 @@ class ShopSync
 
         $availability = $product->availability ?? 'unknown';
 
-        if (isset(self::STOCK_STATUS[$availability])) {
+        // Phased out (phase A): orderable only while a supplier really has stock.
+        if ($product->lifecycle === 'phasing_out' && ! in_array($availability, ['ample', 'limited'], true)) {
+            $availability = 'discontinued';
+            $state['stock_status'] = 'outofstock';
+        } elseif (isset(self::STOCK_STATUS[$availability])) {
             $state['stock_status'] = self::STOCK_STATUS[$availability];
         }
 
@@ -180,8 +185,12 @@ class ShopSync
         }
 
         $state['_mp_stock_status'] = $availability;
-        $state['_mp_stock_label'] = $availability === 'unknown' ? '' : (StockAvailability::STATUS_LABELS[$availability] ?? '');
-        $state['_mp_stock_next_date'] = $product->availability_date?->toDateString() ?? '';
+        $state['_mp_stock_label'] = match ($availability) {
+            'unknown' => '',
+            'discontinued' => 'Niet meer leverbaar',
+            default => StockAvailability::STATUS_LABELS[$availability] ?? '',
+        };
+        $state['_mp_stock_next_date'] = $availability === 'discontinued' ? '' : ($product->availability_date?->toDateString() ?? '');
 
         return $state;
     }

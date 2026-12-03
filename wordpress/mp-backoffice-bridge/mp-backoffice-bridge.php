@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Makkelijkpresenteren Backoffice Bridge
  * Description: Opens the Yoast SEO fields of products to the backoffice (WooCommerce REST API field "mp_seo") and shows the backoffice's availability on the product page.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -28,6 +28,10 @@
  * product. Under WooCommerce > Settings > Products > Inventory, "Beschikbaarheid uit de backoffice" shows
  * that text on the product page, under the price ("Op nalevering, verwacht 10 december"). For themes with
  * their own product template there is the shortcode [mp_beschikbaarheid].
+ *
+ * Lifecycle (always on): a product the backoffice archived (_mp_archived) redirects with a 301 to
+ * _mp_redirect_url (the successor), or else to its product category. A phased-out product with a
+ * successor (_mp_successor_url) shows a link to it under the availability.
  */
 defined('ABSPATH') || exit;
 
@@ -47,6 +51,7 @@ final class MP_Backoffice_Bridge
     public static function boot(): void
     {
         add_action('rest_api_init', [self::class, 'register_fields']);
+        add_action('template_redirect', [self::class, 'redirect_archived']);
 
         // Availability on the product page.
         add_filter('woocommerce_inventory_settings', [self::class, 'settings']);
@@ -59,6 +64,31 @@ final class MP_Backoffice_Bridge
             add_filter('woocommerce_get_availability_text', [self::class, 'availability_text'], 20, 2);
             add_filter('woocommerce_get_availability_class', [self::class, 'availability_class'], 20, 2);
         }
+    }
+
+    /** An archived product: 301 to the successor or the category, so links and search engines follow. */
+    public static function redirect_archived(): void
+    {
+        if (! is_singular('product')) {
+            return;
+        }
+
+        $id = get_queried_object_id();
+
+        if (get_post_meta($id, '_mp_archived', true) !== '1') {
+            return;
+        }
+
+        $target = (string) get_post_meta($id, '_mp_redirect_url', true);
+
+        if ($target === '') {
+            $terms = get_the_terms($id, 'product_cat');
+            $link = is_array($terms) && $terms !== [] ? get_term_link($terms[0]) : null;
+            $target = is_string($link) ? $link : (function_exists('wc_get_page_permalink') ? wc_get_page_permalink('shop') : home_url('/'));
+        }
+
+        wp_safe_redirect($target, 301, 'Makkelijkpresenteren Backoffice');
+        exit;
     }
 
     /** WooCommerce > Settings > Products > Inventory: one switch. */
@@ -117,13 +147,15 @@ final class MP_Backoffice_Bridge
         $label = self::full_label($product);
         $status = sanitize_html_class((string) $product->get_meta('_mp_stock_status'));
 
-        $colors = ['ample' => '#1a7f37', 'limited' => '#b35900', 'available' => '#1a7f37', 'backorder' => '#9a6700'];
+        $colors = ['ample' => '#1a7f37', 'limited' => '#b35900', 'available' => '#1a7f37', 'backorder' => '#9a6700', 'discontinued' => '#6e7781'];
+        $successor = (string) $product->get_meta('_mp_successor_url');
 
         return sprintf(
-            '<p class="mp-availability mp-availability--%1$s" style="font-weight:600;margin:.5em 0;color:%2$s">%3$s</p>',
+            '<p class="mp-availability mp-availability--%1$s" style="font-weight:600;margin:.5em 0;color:%2$s">%3$s%4$s</p>',
             esc_attr($status),
             esc_attr($colors[$status] ?? 'inherit'),
             esc_html($label),
+            $successor !== '' ? ' &middot; <a href="'.esc_url($successor).'">Bekijk de opvolger</a>' : '',
         );
     }
 

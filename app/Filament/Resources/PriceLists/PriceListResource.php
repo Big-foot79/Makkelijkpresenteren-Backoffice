@@ -69,6 +69,9 @@ class PriceListResource extends Resource
                             ->placeholder('Rechtstreeks / niet van toepassing'),
                         DatePicker::make('valid_from')->label('Geldig vanaf')->native(false)->displayFormat('d-m-Y'),
                         DatePicker::make('valid_until')->label('Geldig tot en met')->native(false)->displayFormat('d-m-Y')->afterOrEqual('valid_from'),
+                        Toggle::make('is_range')
+                            ->label('Assortimentslijst van de fabrikant')
+                            ->helperText('Na het inlezen vergelijk je de lijst met de shop: wat van dit merk niet meer op de lijst staat, en wat nieuw is.'),
                         Toggle::make('assume_available')
                             ->label('Ga uit van leverbaar')
                             ->helperText('Voor een distributeur zonder voorraadgegevens (zoals Midwich): wat op deze lijst staat met een prijs, toont de webshop als "Leverbaar" in plaats van nalevering of onbekend.'),

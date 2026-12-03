@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\CheckLifecycle;
 use App\Jobs\ImportSupplierFeed;
 use App\Jobs\RefreshShopProducts;
 use App\Jobs\RunContentAudit;
@@ -75,3 +76,9 @@ Schedule::job(new SmartEnrich)
     ->dailyAt('03:30')
     ->timezone('Europe/Amsterdam')
     ->name('smart enrichment');
+
+// Lifecycle: after the night's catalogue imports, which shop products no supplier carries any more.
+Schedule::job(new CheckLifecycle)
+    ->dailyAt('04:00')
+    ->timezone('Europe/Amsterdam')
+    ->name('lifecycle check');

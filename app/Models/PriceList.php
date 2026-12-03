@@ -43,6 +43,7 @@ class PriceList extends Model
             'valid_from' => 'date',
             'valid_until' => 'date',
             'assume_available' => 'boolean',
+            'is_range' => 'boolean',
             'columns' => 'array',
             'imported_at' => 'datetime',
         ];

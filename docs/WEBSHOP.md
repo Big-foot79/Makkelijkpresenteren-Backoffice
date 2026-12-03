@@ -81,3 +81,27 @@ geüpload. Een nieuwe afbeelding geef je op als URL; WooCommerce downloadt hem b
 concept in de backoffice. Vul de prijs en de inhoud aan en kies **Publiceren in de webshop**. Het
 product wordt aangemaakt met SKU, prijs en EAN (GTIN), en daarna krijgt het meteen de juiste
 beschikbaarheid.
+
+## Levenscyclus (fase 4e)
+
+Er wordt nooit iets verwijderd (besluit van 27 november 2026). Een product gaat van actief naar
+uitgefaseerd en daarna naar gearchiveerd. Elke stap met gevolgen voor de shop wacht op iemand die
+op een knop drukt.
+
+| Stap | Wanneer | In de shop |
+|---|---|---|
+| **Voorstel** | Dagelijks om 04:00: geen enkele leverancier voert het product nog, of alleen als end of life, en dat al 14 dagen (Instellingen: `lifecycle.days_before_proposal`). Of het staat niet meer op een assortimentslijst van de fabrikant. | niets |
+| **Uitfaseren** (fase A) | Knop of bulkactie, met een opvolger als die er is. De backoffice stelt de opvolger van de leverancier voor. | Uit catalogus en zoeken; de pagina blijft. Is er voorraad bij een leverancier: gewoon bestelbaar. Zonder voorraad: "Niet meer leverbaar" (uitverkocht), met een link naar de opvolger. |
+| **Archiveren** (fase B) | Na 6 maanden een voorstel (`lifecycle.months_before_archive`), daarna de knop. | De pagina stuurt met een 301 door naar de opvolger, of anders naar de categorie. Dat doet de brug-plugin vanaf versie 1.3.0. |
+| **Weer actief maken** | Altijd mogelijk. | Alles terug zoals het was. |
+
+Producten op een prijslijst met "Ga uit van leverbaar" (Midwich) worden niet voorgesteld. Eén
+taak houdt bij hoeveel producten wachten. In Producten staan de tabbladen **Uitfaseren?**,
+**Uitgefaseerd**, **Archiveren?** en **Gearchiveerd**.
+
+**Assortimentslijsten.** Lees de lijst van de fabrikant in als prijslijst, met "Assortimentslijst
+van de fabrikant" aangevinkt. Het scherm van de lijst toont dan:
+- **Niet meer op de lijst (N):** producten van dat merk in de shop die niet op de lijst staan. Met
+  één klik worden het voorstellen om uit te faseren.
+- **Nieuw op de lijst (N):** producten met een EAN die de backoffice nog niet kent. Aangevinkte
+  producten worden concepten, gevuld met Icecat en AI.

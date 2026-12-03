@@ -13,11 +13,13 @@ use App\Filament\Resources\Products\RelationManagers\MountSuggestionsRelationMan
 use App\Jobs\EnrichProduct;
 use App\Jobs\PublishProductContent;
 use App\Jobs\SmartEnrich;
+use App\Jobs\SyncShopProducts;
 use App\Jobs\WriteProductTexts;
 use App\Models\Product;
 use App\Models\ShopConnection;
 use App\Models\WooCategory;
 use App\Pricing\PurchasePrice;
+use App\Shop\Lifecycle;
 use App\Suppliers\StockAvailability;
 use App\Support\Parse;
 use BackedEnum;
@@ -231,6 +233,15 @@ class ProductResource extends Resource
                     ->label('Publicatie')
                     ->formatStateUsing(fn (?string $state) => Product::STATUSES[$state] ?? $state)
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('lifecycle')
+                    ->label('Levenscyclus')
+                    ->badge()
+                    ->state(fn (Product $record) => $record->lifecycle ?? ($record->phase_out_proposed_at ? 'proposed' : null))
+                    ->formatStateUsing(fn (?string $state) => (Lifecycle::STATES + ['proposed' => 'Uitfaseren?'])[$state] ?? null)
+                    ->color(fn (?string $state) => ['proposed' => 'warning', 'phasing_out' => 'gray', 'archived' => 'gray'][$state] ?? 'gray')
+                    ->tooltip(fn (Product $record) => $record->phase_out_reason)
+                    ->placeholder('Actief')
+                    ->toggleable(),
                 TextColumn::make('content_status')
                     ->label('Inhoud')
                     ->badge()
@@ -268,6 +279,44 @@ class ProductResource extends Resource
                         $todo = $records->filter(fn (Product $p) => $p->webshop_price !== null && (! $p->woo_id || $p->content_status !== 'published'));
                         $todo->each(fn (Product $p) => PublishProductContent::dispatch($p->id));
                         Notification::make()->title("{$todo->count()} producten worden gepubliceerd")->body(($records->count() - $todo->count()).' overgeslagen.')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('phase_out')
+                    ->label('Uitfaseren')
+                    ->icon(Heroicon::OutlinedArchiveBoxArrowDown)
+                    ->color('warning')
+                    ->visible(fn () => (bool) ShopConnection::current()?->canWrite())
+                    ->requiresConfirmation()
+                    ->modalDescription('Zonder opvolger; een opvolger kies je per product op het productscherm. Producten die niet in de shop staan of al uitgefaseerd zijn, worden overgeslagen.')
+                    ->action(function (Collection $records) {
+                        $todo = $records->filter(fn (Product $p) => $p->woo_id && $p->lifecycle === null);
+                        $todo->each(fn (Product $p) => app(Lifecycle::class)->phaseOut($p, $p->successor_id));
+                        SyncShopProducts::dispatch($todo->pluck('id')->all());
+                        app(Lifecycle::class)->summaryTask();
+                        Notification::make()->title("{$todo->count()} producten uitgefaseerd")->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('archive')
+                    ->label('Archiveren')
+                    ->icon(Heroicon::OutlinedArchiveBox)
+                    ->color('gray')
+                    ->visible(fn () => (bool) ShopConnection::current()?->canWrite())
+                    ->requiresConfirmation()
+                    ->modalDescription('Alleen uitgefaseerde producten: hun pagina stuurt door naar de opvolger of de categorie.')
+                    ->action(function (Collection $records) {
+                        $todo = $records->filter(fn (Product $p) => $p->lifecycle === 'phasing_out');
+                        $todo->each(fn (Product $p) => app(Lifecycle::class)->archive($p));
+                        app(Lifecycle::class)->summaryTask();
+                        Notification::make()->title("{$todo->count()} producten gearchiveerd")->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('dismiss_phase_out')
+                    ->label('Niet uitfaseren')
+                    ->icon(Heroicon::OutlinedXMark)
+                    ->color('gray')
+                    ->action(function (Collection $records) {
+                        $records->filter(fn (Product $p) => $p->phase_out_proposed_at)->each(fn (Product $p) => app(Lifecycle::class)->dismiss($p));
+                        app(Lifecycle::class)->summaryTask();
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('rewrite')
@@ -360,6 +409,81 @@ class ProductResource extends Resource
     public static function purchase(Product $record): ?array
     {
         return app(PurchasePrice::class)->forEan($record->ean);
+    }
+
+    /** Phase A: hidden from catalogue and search, page stays; orderable while a supplier has stock. */
+    public static function phaseOutAction(): Action
+    {
+        return Action::make('phase_out')
+            ->label('Uitfaseren')
+            ->icon(Heroicon::OutlinedArchiveBoxArrowDown)
+            ->color('warning')
+            ->visible(fn (Product $record) => $record->woo_id && $record->lifecycle === null)
+            ->disabled(fn () => ! ShopConnection::current()?->canWrite())
+            ->modalDescription('De productpagina blijft bestaan maar verdwijnt uit de catalogus en de zoekresultaten. De pagina toont "Niet meer leverbaar" en een link naar de opvolger. Bestellen kan zolang een leverancier nog voorraad heeft.')
+            ->fillForm(fn (Product $record) => ['successor_id' => $record->successor_id])
+            ->schema([
+                Select::make('successor_id')
+                    ->label('Opvolger (optioneel)')
+                    ->searchable()
+                    ->getSearchResultsUsing(fn (string $search) => Product::query()->whereNotNull('woo_id')->whereNull('lifecycle')
+                        ->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "{$search}%"))
+                        ->limit(30)->pluck('name', 'id')->all())
+                    ->getOptionLabelUsing(fn ($value) => Product::find($value)?->name),
+            ])
+            ->action(function (Product $record, array $data) {
+                app(Lifecycle::class)->phaseOut($record, $data['successor_id'] ?? null);
+                SyncShopProducts::dispatch([$record->id]);
+                Notification::make()->title('Uitgefaseerd')->success()->send();
+            });
+    }
+
+    /** Phase B: the page redirects (301) to the successor, or to the category. */
+    public static function archiveAction(): Action
+    {
+        return Action::make('archive')
+            ->label('Archiveren')
+            ->icon(Heroicon::OutlinedArchiveBox)
+            ->color('gray')
+            ->visible(fn (Product $record) => $record->woo_id && $record->lifecycle === 'phasing_out')
+            ->disabled(fn () => ! ShopConnection::current()?->canWrite())
+            ->requiresConfirmation()
+            ->modalDescription(fn (Product $record) => 'De productpagina stuurt bezoekers en Google door (301) naar '
+                .($record->successor ? 'de opvolger: '.$record->successor->name : 'de categorie van het product')
+                .'. Alle gegevens blijven in de backoffice; met "Weer actief maken" draai je het terug.')
+            ->action(function (Product $record) {
+                app(Lifecycle::class)->archive($record);
+                Notification::make()->title('Gearchiveerd')->success()->send();
+            });
+    }
+
+    public static function reactivateAction(): Action
+    {
+        return Action::make('reactivate')
+            ->label('Weer actief maken')
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('gray')
+            ->visible(fn (Product $record) => $record->woo_id && $record->lifecycle !== null)
+            ->disabled(fn () => ! ShopConnection::current()?->canWrite())
+            ->requiresConfirmation()
+            ->action(function (Product $record) {
+                app(Lifecycle::class)->reactivate($record);
+                SyncShopProducts::dispatch([$record->id]);
+                Notification::make()->title('Weer actief')->success()->send();
+            });
+    }
+
+    public static function dismissPhaseOutAction(): Action
+    {
+        return Action::make('dismiss_phase_out')
+            ->label('Niet uitfaseren')
+            ->icon(Heroicon::OutlinedXMark)
+            ->color('gray')
+            ->visible(fn (Product $record) => $record->phase_out_proposed_at !== null && $record->lifecycle === null)
+            ->action(function (Product $record) {
+                app(Lifecycle::class)->dismiss($record);
+                app(Lifecycle::class)->summaryTask();
+            });
     }
 
     public static function getRelations(): array

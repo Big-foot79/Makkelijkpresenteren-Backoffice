@@ -6,6 +6,7 @@ use App\Models\Concerns\RecordsChanges;
 use App\Suppliers\StockAvailability;
 use App\Support\Brands;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -20,7 +21,7 @@ class Product extends Model
     protected $guarded = [];
 
     /** Sync bookkeeping and the daily availability are no product changes worth a history line. */
-    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at'];
+    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at', 'unavailable_since'];
 
     /** Content fields: a change makes the content a concept again until it is published. */
     public const CONTENT_FIELDS = ['name', 'short_description', 'description', 'images', 'specifications', 'categories', 'seo_title', 'seo_description', 'focus_keyword', 'upsell_ids'];
@@ -51,6 +52,9 @@ class Product extends Model
             'categories' => 'array',
             'content_published_at' => 'datetime',
             'applications' => 'array',
+            'lifecycle_changed_at' => 'datetime',
+            'unavailable_since' => 'date',
+            'phase_out_proposed_at' => 'datetime',
             'upsell_ids' => 'array',
         ];
     }
@@ -72,6 +76,11 @@ class Product extends Model
     public function wooProduct(): HasOne
     {
         return $this->hasOne(WooProduct::class);
+    }
+
+    public function successor(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'successor_id');
     }
 
     /** Mount proposals for this display. */
