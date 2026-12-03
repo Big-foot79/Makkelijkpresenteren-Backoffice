@@ -83,6 +83,11 @@ class Product extends Model
         return $this->belongsTo(self::class, 'successor_id');
     }
 
+    public function contentProposals(): HasMany
+    {
+        return $this->hasMany(ContentProposal::class);
+    }
+
     /** Mount proposals for this display. */
     public function mountSuggestions(): HasMany
     {

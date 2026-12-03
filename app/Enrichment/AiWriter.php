@@ -2,9 +2,11 @@
 
 namespace App\Enrichment;
 
+use App\Models\ContentProposal;
 use App\Models\IcecatSheet;
 use App\Models\JobRun;
 use App\Models\Product;
+use App\Models\SeoRestoreItem;
 use App\Models\Setting;
 use App\Models\SupplierItem;
 use App\Models\WooCategory;
@@ -57,7 +59,16 @@ class AiWriter
             $run->info($this->pages->lookup($product, $run));
         }
 
-        $answer = $this->ai->json($this->system(), $this->input($product));
+        $examples = in_array('seo', $parts, true) ? $this->examples($product) : [];
+        $input = $this->input($product);
+
+        if ($examples !== []) {
+            $input .= "\n\nVoorbeelden van SEO die de webshop zelf schreef. Volg deze stijl, opbouw en lengte; "
+                ."neem geen tekst letterlijk over:\n".json_encode($examples, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $run->info(count($examples).' eigen SEO-voorbeelden meegegeven');
+        }
+
+        $answer = $this->ai->json($this->system(), $input);
         $run->info('Model: '.AiClient::provider().' / '.AiClient::model());
 
         $changes = [];
@@ -88,9 +99,63 @@ class AiWriter
             return 'Het AI-antwoord bevatte geen bruikbare tekst';
         }
 
-        $product->fill($changes + ['content_status' => 'concept'])->save();
+        // Empty fields are filled directly; fields with text get a proposal next to the current text.
+        $direct = array_filter($changes, fn ($value, $field) => blank($product->{$field}), ARRAY_FILTER_USE_BOTH);
+        $proposals = array_diff_key($changes, $direct);
 
-        return 'AI-teksten als concept: '.collect(array_keys($changes))->implode(', ');
+        if ($direct !== []) {
+            $product->fill($direct + ['content_status' => 'concept'])->save();
+        }
+
+        foreach ($proposals as $field => $value) {
+            // A newer proposal replaces an open older one for the same field.
+            ContentProposal::query()->open()->where('product_id', $product->id)->where('field', $field)->delete();
+
+            if (trim((string) $product->{$field}) !== trim($value)) {
+                ContentProposal::create(['product_id' => $product->id, 'field' => $field, 'current_value' => $product->{$field}, 'proposed_value' => $value]);
+            }
+        }
+
+        return collect([
+            $direct ? 'ingevuld: '.collect(array_keys($direct))->map(fn ($f) => ContentProposal::FIELDS[$f] ?? $f)->implode(', ') : null,
+            $proposals ? 'voorstel: '.collect(array_keys($proposals))->map(fn ($f) => ContentProposal::FIELDS[$f] ?? $f)->implode(', ') : null,
+        ])->filter()->implode('; ');
+    }
+
+    /**
+     * SEO the shop wrote by hand (restored from the old site), as examples of its style: same brand
+     * first, then same shop category, then any. Only SEO; the old descriptions were not hand-written.
+     *
+     * @return list<array{product: string, seo_title: string, seo_description: ?string, focus_keyphrase: ?string}>
+     */
+    public function examples(Product $product, int $max = 5): array
+    {
+        if (Setting::read('ai.use_examples', '1') !== '1') {
+            return [];
+        }
+
+        $pool = SeoRestoreItem::query()
+            ->whereIn('result', ['restored', 'partly', 'kept'])
+            ->whereNotNull('seo_title')
+            ->where(fn ($q) => $q->whereNull('product_id')->orWhere('product_id', '!=', $product->id))
+            ->with('product:id,brand,categories')
+            ->get();
+
+        $brand = mb_strtolower((string) $product->brand);
+        $categories = $product->categories ?? [];
+
+        return $pool
+            ->sortByDesc(fn (SeoRestoreItem $i) => (mb_strtolower((string) $i->product?->brand) === $brand && $brand !== '' ? 2 : 0)
+                + (array_intersect($i->product?->categories ?? [], $categories) !== [] ? 1 : 0))
+            ->take($max)
+            ->map(fn (SeoRestoreItem $i) => array_filter([
+                'product' => $i->name,
+                'seo_title' => $i->seo_title,
+                'seo_description' => $i->seo_description,
+                'focus_keyphrase' => $i->focus_keyword,
+            ]))
+            ->values()
+            ->all();
     }
 
     private function system(): string

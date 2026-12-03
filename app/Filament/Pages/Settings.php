@@ -9,6 +9,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -41,6 +42,7 @@ class Settings extends Page
         'ai.openai_key' => true,
         'ai.openai_model' => false,
         'ai.instructions' => false,
+        'ai.use_examples' => false,
         'serpapi.key' => true,
         'seo_restore.url' => false,
         'seo_restore.key' => true,
@@ -62,6 +64,8 @@ class Settings extends Page
             // Secrets are never sent to the browser; an empty field keeps the stored value.
             data_set($values, $key, $secret ? null : Setting::read($key));
         }
+
+        data_set($values, 'ai.use_examples', Setting::read('ai.use_examples', '1') === '1');
 
         $this->form->fill($values);
     }
@@ -124,6 +128,10 @@ class Settings extends Page
                             ->rows(4)
                             ->placeholder('Bijv.: spreek de lezer aan met "u"; noem bij displays altijd of ze geschikt zijn voor 24/7-gebruik.')
                             ->columnSpanFull(),
+                        Toggle::make('ai.use_examples')
+                            ->label('Eigen SEO als voorbeeld meegeven')
+                            ->helperText('De AI krijgt tot 5 SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven (hersteld uit de oude site), eerst van hetzelfde merk of dezelfde categorie.')
+                            ->columnSpanFull(),
                     ]),
                 Section::make('SEO herstellen (oude site)')
                     ->description('Alleen-lezen. Op de oude site: de plugin "Makkelijkpresenteren Backoffice Bridge" installeren en onder WooCommerce → Instellingen → Geavanceerd → REST API een sleutel met rechten "Lezen" aanmaken.')
@@ -160,7 +168,7 @@ class Settings extends Page
                 continue; // keep the stored secret
             }
 
-            Setting::write($key, $value, $secret);
+            Setting::write($key, is_bool($value) ? ($value ? '1' : '0') : $value, $secret);
         }
 
         Notification::make()->title('Instellingen opgeslagen')->success()->send();

@@ -82,6 +82,23 @@ concept in de backoffice. Vul de prijs en de inhoud aan en kies **Publiceren in 
 product wordt aangemaakt met SKU, prijs en EAN (GTIN), en daarna krijgt het meteen de juiste
 beschikbaarheid.
 
+## AI-teksten: voorstellen en eigen stijl
+
+**Voorstellen naast het origineel.** De AI overschrijft geen tekst die er al staat. Een leeg veld
+vult hij direct (het product wordt een concept). Voor een veld met tekst maakt hij een **voorstel**.
+Onder Webshop → **AI-voorstellen** staat het huidige veld naast het voorstel. De omschrijving zie je
+zoals die eruit komt te zien; bij SEO-velden staat het aantal tekens. Je kiest per voorstel of in bulk
+**Overnemen** of **Laten staan**. Op het productscherm staan alle voorstellen van dat product onder de
+knop **AI-voorstellen (N)**, met **Alles overnemen**. Overnemen maakt een concept; publiceren doe je
+daarna. Bij een nieuwe AI-run vervangt het nieuwe voorstel een open voorstel voor hetzelfde veld. De
+oude tekst blijft in de wijzigingsgeschiedenis.
+
+**Eigen SEO als voorbeeld.** Bij het schrijven van SEO krijgt de AI tot 5 voorbeelden mee van
+SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven. Die komen uit **SEO
+herstellen**. Voorbeelden van hetzelfde merk gaan voor, daarna die uit dezelfde categorie. De AI
+volgt de stijl, opbouw en lengte en neemt geen tekst letterlijk over. Uit te zetten onder
+Instellingen → AI-teksten → **Eigen SEO als voorbeeld meegeven**.
+
 ## Levenscyclus (fase 4e)
 
 Er wordt nooit iets verwijderd (besluit van 27 november 2026). Een product gaat van actief naar

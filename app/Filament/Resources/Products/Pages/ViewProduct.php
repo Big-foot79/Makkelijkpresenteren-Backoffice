@@ -3,8 +3,10 @@
 namespace App\Filament\Resources\Products\Pages;
 
 use App\Enrichment\ApplicationAdvisor;
+use App\Filament\Resources\ContentProposals\ContentProposalResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
+use App\Models\ContentProposal;
 use App\Models\IcecatSheet;
 use App\Models\Product;
 use App\Models\SupplierItem;
@@ -259,6 +261,32 @@ class ViewProduct extends ViewRecord
             : new HtmlString($lines->implode('<br>'));
     }
 
+    /** All open AI proposals of this product, old next to new, taken over in one go. */
+    private function proposalsAction(): Action
+    {
+        $open = fn (Product $record) => $record->contentProposals()->open()->orderBy('id')->get();
+
+        return Action::make('proposals')
+            ->label(fn (Product $record) => 'AI-voorstellen ('.$record->contentProposals()->open()->count().')')
+            ->icon(Heroicon::OutlinedSparkles)
+            ->color('warning')
+            ->visible(fn (Product $record) => $record->contentProposals()->open()->exists())
+            ->modalHeading('AI-voorstellen')
+            ->modalDescription('Links wat er nu staat, rechts het voorstel. Overnemen maakt een concept; publiceren doe je daarna.')
+            ->modalWidth('6xl')
+            ->modalContent(fn (Product $record) => new HtmlString($open($record)
+                ->map(fn (ContentProposal $p) => ContentProposalResource::compare($p)->toHtml())
+                ->implode('<hr style="margin:1.25rem 0;opacity:.3">')))
+            ->modalSubmitActionLabel('Alles overnemen')
+            ->extraModalFooterActions(fn (Action $action) => [
+                $action->makeModalSubmitAction('reject_all', ['reject' => true])->label('Alles laten staan')->color('gray'),
+            ])
+            ->action(function (Product $record, array $arguments) use ($open) {
+                ContentProposalResource::decide($open($record), ! ($arguments['reject'] ?? false));
+                $this->refreshFormData(['description', 'short_description', 'seo_title', 'seo_description', 'focus_keyword', 'content_status']);
+            });
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -267,6 +295,7 @@ class ViewProduct extends ViewRecord
             ProductResource::writeTextsAction(),
             ProductResource::smartEnrichAction(),
             ProductResource::applicationsAction(),
+            $this->proposalsAction(),
             EditAction::make()->label('Bewerken'),
             ActionGroup::make([
                 ProductResource::phaseOutAction(),
