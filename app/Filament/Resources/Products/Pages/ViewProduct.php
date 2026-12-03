@@ -10,10 +10,12 @@ use App\Filament\Resources\ContentProposals\ContentProposalResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
 use App\Models\Advice;
+use App\Models\BidLine;
 use App\Models\ContentProposal;
 use App\Models\IcecatSheet;
 use App\Models\Product;
 use App\Models\SupplierItem;
+use App\Pricing\BidMatcher;
 use App\Pricing\PurchasePrice;
 use App\Shop\ShopSync;
 use App\Suppliers\StockAvailability;
@@ -77,6 +79,19 @@ class ViewProduct extends ViewRecord
                             ->state(fn (Product $record) => self::purchaseOptions($record))
                             ->html()
                             ->placeholder('Geen inkoopprijs bekend'),
+                        TextEntry::make('bids')
+                            ->label('Geldige bids')
+                            ->state(function (Product $record) {
+                                $price = (float) ($record->sale_price ?? $record->webshop_price);
+
+                                return app(BidMatcher::class)->validLines($record)->map(fn (BidLine $l) => e($l->bid->end_customer).': € '.number_format((float) $l->unit_price, 2, ',', '.')
+                                    .' vanaf '.$l->min_quantity.' st., '.e($l->bid->supplier?->name ?? '?').', tot '.($l->bid->valid_until?->format('d-m-Y') ?? '—')
+                                    .($price > 0 ? ' · marge '.number_format(PurchasePrice::marginPercent($price, (float) $l->unit_price), 1, ',', '.').'%' : ''))
+                                    ->implode('<br>') ?: null;
+                            })
+                            ->html()
+                            ->helperText('Alleen voor die eindklant; telt niet mee in de verwachte inkoop.')
+                            ->visible(fn (Product $record) => $record->bidLines()->exists()),
                         TextEntry::make('margin')
                             ->label('Marge')
                             ->state(function (Product $record) {

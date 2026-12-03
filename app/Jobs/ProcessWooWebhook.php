@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\WooOrder;
 use App\Models\WooProduct;
+use App\Pricing\BidMatcher;
 use App\Shop\ShopSync;
 use App\Shop\WooProductData;
 use App\Support\Actor;
@@ -88,7 +89,7 @@ class ProcessWooWebhook implements ShouldQueue
 
         $gclid = $meta['_gclid'] ?? $meta['gclid'] ?? $query['gclid'] ?? null;
 
-        WooOrder::query()->updateOrCreate(['woo_id' => (int) $o['id']], [
+        $order = WooOrder::query()->updateOrCreate(['woo_id' => (int) $o['id']], [
             'number' => $o['number'] ?? (string) $o['id'],
             'status' => $o['status'] ?? null,
             'currency' => $o['currency'] ?? 'EUR',
@@ -105,5 +106,10 @@ class ProcessWooWebhook implements ShouldQueue
             'gclid' => is_string($gclid) && $gclid !== '' ? $gclid : null,
             'ordered_at' => isset($o['date_created_gmt']) ? CarbonImmutable::parse($o['date_created_gmt'], 'UTC') : null,
         ]);
+
+        // A valid project bid for this customer and product: a task, so it is used.
+        if ($order->wasRecentlyCreated) {
+            app(BidMatcher::class)->forOrder($order);
+        }
     }
 }

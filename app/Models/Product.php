@@ -96,6 +96,11 @@ class Product extends Model
         return $this->belongsToMany(Advice::class);
     }
 
+    public function bidLines(): HasMany
+    {
+        return $this->hasMany(BidLine::class);
+    }
+
     public function contentProposals(): HasMany
     {
         return $this->hasMany(ContentProposal::class);

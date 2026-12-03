@@ -5,8 +5,8 @@
 | Stap | Wat |
 |---|---|
 | **5a** | Mailbox: een gedeelde Microsoft 365-mailbox, elke 10 minuten gelezen. Werk → **Postvak**. Herkent bids/quotes en assortimentslijsten aan afzender en onderwerp. |
-| 5b | Bids inlezen: de Sales Quote van ALSO (en TD Synnex) uitlezen tot een bid: quotenummer, eindklant, artikel, minimumaantal, stukprijs, geldig tot, voorwaarden. |
-| 5c | Bids in de inkoop: een geldige bid telt mee in de verwachte inkoop en marge, voor die klant; hergebruik bij een volgende order. |
+| 5b | Bids inlezen (de bid staat als tekst in de mail, bij ALSO en TD Synnex gelijk; wacht op een voorbeeld): de Sales Quote van ALSO (en TD Synnex) uitlezen tot een bid: quotenummer, eindklant, artikel, minimumaantal, stukprijs, geldig tot, voorwaarden. |
+| **5c** ✓ | Bids in de inkoop: een geldige bid telt mee in de verwachte inkoop en marge, voor die klant; hergebruik bij een volgende order. |
 | 5d | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
 | 5e | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
 | 5f | Assortimentsmails: bijlagen van fabrikanten automatisch als assortimentslijst inlezen (zie fase 4e). |
@@ -53,3 +53,21 @@ Werk → Postvak toont alle berichten met hun soort: **Bid / quote**, **Assortim
 **Overig**. Bijlagen worden opgeslagen in de backoffice (niet in de mailbox) en zijn alleen voor
 beheerders te downloaden, altijd als download en nooit geopend in de browser. Bijlagen boven 25 MB
 worden genoemd, maar niet opgeslagen. Wat niet relevant is, kun je **negeren**.
+
+## Bids (5c)
+
+Leveranciers → **Bids**. Een bid hoort bij één eindklant: quotenummer, leverancier (ALSO of TD
+Synnex), fabrikant, geldig tot, "in één keer afnemen", voorwaarden, en per artikel het
+minimumaantal en de bidprijs exclusief btw. Invoeren kan met de hand; straks vult de mailbox ze (5b).
+
+- **Koppelen.** Een artikel koppelt zichzelf aan het product, op EAN of op het artikelnummer van de
+  fabrikant (= SKU).
+- **Kick-back.** Bij het opslaan onthoudt de bid de normale prijs bij die leverancier. Het verschil
+  met de bidprijs is de kick-back per stuk (overzicht in 5e).
+- **Verlopen.** Elke nacht om 00:10 worden bids na hun datum "Verlopen".
+- **Op het productscherm** staan de geldige bids met eindklant, prijs, minimumaantal en de marge op
+  de webshopprijs. Een bid telt niet mee in de verwachte inkoop: hij geldt alleen voor die klant.
+- **Hergebruik.** Komt er een webshoporder binnen van een klant met een geldige bid voor dat product,
+  dan ontstaat er een taak: welke bid, bij wie bestellen, en een waarschuwing als het aantal onder
+  het minimum ligt. De klant wordt herkend op bedrijfsnaam, zonder rechtsvorm ("B.V.") en
+  hoofdletters. Korte namen moeten precies gelijk zijn.
