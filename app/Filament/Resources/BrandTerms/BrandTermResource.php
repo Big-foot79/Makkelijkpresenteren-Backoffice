@@ -5,6 +5,7 @@ namespace App\Filament\Resources\BrandTerms;
 use App\Filament\Resources\BrandTerms\Pages\ManageBrandTerms;
 use App\Models\BrandTerm;
 use App\Models\FavoriteBrand;
+use App\Models\Supplier;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -13,6 +14,7 @@ use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -66,7 +68,23 @@ class BrandTermResource extends Resource
             Select::make('bid_source')
                 ->label('Bidprijzen komen')
                 ->options(BrandTerm::BID_SOURCES)
-                ->placeholder('Geen bids'),
+                ->placeholder('Geen bids')
+                ->live(),
+            Section::make('Bidaanvragen')
+                ->description('Bij een betaalde webshoporder met dit merk zet de backoffice een bidaanvraag klaar. Versturen gebeurt pas na akkoord, vanuit de mailbox van de backoffice.')
+                ->visible(fn ($get) => $get('bid_source') === 'mail')
+                ->columns(2)
+                ->schema([
+                    TextInput::make('bid_email')->label('Aanvragen naar')->email()->placeholder('bids@fabrikant.nl'),
+                    TextInput::make('bid_cc')->label('Cc')->email(),
+                    TextInput::make('bid_min_quantity')->label('Vanaf aantal stuks')->numeric()->minValue(1)
+                        ->placeholder('Elke order')
+                        ->helperText('Leeg: elke order. Anders pas vanaf dit aantal (alle regels van dit merk samen).'),
+                    Select::make('bid_suppliers')->label('Voorkeursleveranciers')->multiple()
+                        ->options(fn () => Supplier::query()->orderBy('name')->pluck('name', 'id'))
+                        ->placeholder('ALSO, dan TD Synnex')
+                        ->helperText('In volgorde van voorkeur. De eerste die alles op voorraad heeft, komt in de aanvraag.'),
+                ]),
             TagsInput::make('website_domains')
                 ->label('Fabrikantwebsite(s)')
                 ->placeholder('bijv. pro.sony')

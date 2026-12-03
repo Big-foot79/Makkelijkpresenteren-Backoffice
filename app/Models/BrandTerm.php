@@ -24,6 +24,7 @@ class BrandTerm extends Model
         return [
             'discount_percent' => 'decimal:2',
             'website_domains' => 'array',
+            'bid_suppliers' => 'array',
         ];
     }
 

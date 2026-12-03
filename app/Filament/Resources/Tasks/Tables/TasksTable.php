@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Tasks\Tables;
 
 use App\Enums\TaskKind;
 use App\Enums\TaskStatus;
+use App\Filament\Resources\BidRequests\BidRequestActions;
 use App\Filament\Resources\Tasks\TaskActions;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
@@ -58,6 +59,8 @@ class TasksTable
             ])
             ->recordActions([
                 ViewAction::make(),
+                BidRequestActions::send(),
+                BidRequestActions::skip(),
                 TaskActions::restoreBackoffice(),
                 TaskActions::acceptShop(),
                 TaskActions::complete(),

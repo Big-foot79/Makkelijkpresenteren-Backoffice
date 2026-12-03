@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\WooOrder;
 use App\Models\WooProduct;
 use App\Pricing\BidMatcher;
+use App\Pricing\BidRequester;
 use App\Shop\ShopSync;
 use App\Shop\WooProductData;
 use App\Support\Actor;
@@ -107,9 +108,12 @@ class ProcessWooWebhook implements ShouldQueue
             'ordered_at' => isset($o['date_created_gmt']) ? CarbonImmutable::parse($o['date_created_gmt'], 'UTC') : null,
         ]);
 
-        // A valid project bid for this customer and product: a task, so it is used.
+        // A valid project bid for this customer and product: a task, so it is used (5c).
         if ($order->wasRecentlyCreated) {
             app(BidMatcher::class)->forOrder($order);
         }
+
+        // A brand that works with bids: a prepared bid request once the order goes ahead, or lapses (5d).
+        app(BidRequester::class)->forOrder($order);
     }
 }

@@ -122,6 +122,34 @@ class GraphMailbox
             ->all();
     }
 
+    /**
+     * Sends a plain-text mail from this mailbox; a copy lands in its Sent Items. Needs the Exchange role
+     * "Application Mail.Send" for this mailbox only (docs/BIDS.md). Only called after a person approves.
+     *
+     * @param  list<string>  $to
+     * @param  list<string>  $cc
+     */
+    public function send(array $to, array $cc, string $subject, string $body): void
+    {
+        $recipients = fn (array $addresses) => array_values(array_map(fn ($a) => ['emailAddress' => ['address' => $a]], array_filter($addresses)));
+
+        $response = $this->http()->post($this->user().'/sendMail', [
+            'message' => [
+                'subject' => $subject,
+                'body' => ['contentType' => 'Text', 'content' => $body],
+                'toRecipients' => $recipients($to),
+                'ccRecipients' => $recipients($cc),
+            ],
+            'saveToSentItems' => true,
+        ]);
+
+        if ($response->failed()) {
+            throw new RuntimeException($response->status() === 403
+                ? 'Versturen geweigerd (403). Heeft de app in Exchange ook de rol "Application Mail.Send" voor '.$this->mailbox().'? Zie docs/BIDS.md.'
+                : $this->error($response->status(), $response->json('error.message')));
+        }
+    }
+
     private function error(int $status, ?string $message): string
     {
         return match ($status) {

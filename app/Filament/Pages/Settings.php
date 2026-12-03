@@ -52,6 +52,7 @@ class Settings extends Page
         'mail.client_id' => false,
         'mail.client_secret' => true,
         'mail.mailbox' => false,
+        'bid.signature' => false,
     ];
 
     public ?array $data = [];
@@ -153,6 +154,8 @@ class Settings extends Page
                         TextInput::make('mail.client_id')->label('Toepassings-id (client)')->placeholder('xxxxxxxx-xxxx-…'),
                         TextInput::make('mail.client_secret')->label('Clientgeheim')->password()->revealable()
                             ->placeholder(fn () => Setting::isSet('mail.client_secret') ? 'Ingesteld (leeg laten om te houden)' : 'De waarde, niet het geheim-id'),
+                        Textarea::make('bid.signature')->label('Ondertekening bidaanvragen')->rows(4)->columnSpanFull()
+                            ->placeholder("Met vriendelijke groet,\n\nmakkelijkpresenteren.nl\nPro-Vision AV"),
                     ]),
                 Section::make('SEO herstellen (oude site)')
                     ->description('Alleen-lezen. Op de oude site: de plugin "Makkelijkpresenteren Backoffice Bridge" installeren en onder WooCommerce → Instellingen → Geavanceerd → REST API een sleutel met rechten "Lezen" aanmaken.')

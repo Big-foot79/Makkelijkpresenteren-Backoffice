@@ -7,7 +7,7 @@
 | **5a** | Mailbox: een gedeelde Microsoft 365-mailbox, elke 10 minuten gelezen. Werk → **Postvak**. Herkent bids/quotes en assortimentslijsten aan afzender en onderwerp. |
 | 5b | Bids inlezen (de bid staat als tekst in de mail, bij ALSO en TD Synnex gelijk; wacht op een voorbeeld): de Sales Quote van ALSO (en TD Synnex) uitlezen tot een bid: quotenummer, eindklant, artikel, minimumaantal, stukprijs, geldig tot, voorwaarden. |
 | **5c** ✓ | Bids in de inkoop: een geldige bid telt mee in de verwachte inkoop en marge, voor die klant; hergebruik bij een volgende order. |
-| 5d | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
+| **5d** ✓ | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
 | 5e | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
 | 5f | Assortimentsmails: bijlagen van fabrikanten automatisch als assortimentslijst inlezen (zie fase 4e). |
 | 5g | Offertes met extra korting via een WooCommerce-coupon voor deze klant en deze producten. |
@@ -38,6 +38,12 @@ verandert niets in de mailbox: berichten blijven ongelezen en op hun plek.
    New-ManagementRoleAssignment -App <toepassings-id> -Role "Application Mail.Read" -CustomResourceScope "Backoffice mailbox"
    # Controle: InScope moet True zijn voor de bidmailbox en False voor een andere.
    Test-ServicePrincipalAuthorization -Identity <toepassings-id> -Resource bids@pro-vision.nl
+   ```
+
+   Voor het versturen van bidaanvragen (5d) komt er één rol bij, ook alleen voor deze mailbox:
+
+   ```powershell
+   New-ManagementRoleAssignment -App <toepassings-id> -Role "Application Mail.Send" -CustomResourceScope "Backoffice mailbox"
    ```
 
    Het kan een half uur tot twee uur duren voor de rechten werken.
@@ -71,3 +77,29 @@ minimumaantal en de bidprijs exclusief btw. Invoeren kan met de hand; straks vul
   dan ontstaat er een taak: welke bid, bij wie bestellen, en een waarschuwing als het aantal onder
   het minimum ligt. De klant wordt herkend op bedrijfsnaam, zonder rechtsvorm ("B.V.") en
   hoofdletters. Korte namen moeten precies gelijk zijn.
+
+## Bidaanvragen (5d)
+
+Voor iiyama wordt elke order een bidaanvraag (besluit van 3 december 2026). Het werkt voor elk merk
+waarbij onder **Merkafspraken** "Bidprijzen per mail" staat. Daar stel je ook in:
+- **Aanvragen naar** (en eventueel cc): de contactpersoon bij de fabrikant.
+- **Vanaf aantal stuks**: leeg betekent elke order.
+- **Voorkeursleveranciers** in volgorde, standaard ALSO en dan TD Synnex.
+
+**De route.**
+1. Een webshoporder wordt betaald (status "In behandeling"), of staat "In de wacht" bij betaling op
+   rekening. Daarvoor is in WooCommerce de webhook **Bestelling bijgewerkt** nodig, met dezelfde
+   bezorg-URL als de andere webhooks.
+2. Zijn er regels van zo'n merk zonder geldige bid voor deze klant, dan zet de backoffice een
+   aanvraag klaar. Daarin staan de eindklant (bedrijfsnaam), artikelen met artikelnummer en EAN,
+   aantallen en de ordernummer als referentie. Ook de voorkeursleverancier staat erin: de eerste die
+   alle regels op voorraad heeft (ALSO, anders TD Synnex), of anders de eerste keuze.
+3. Er komt een taak **"Bid aanvragen bij iiyama voor order …"**, en de aanvraag staat onder
+   Leveranciers → **Bidaanvragen**. Met **Bidaanvraag versturen** lees je de mail na, pas je hem aan
+   en verstuur je hem vanuit de gedeelde mailbox (kopie in Verzonden items). Of kies **Niet aanvragen**.
+4. Wordt de order geannuleerd, terugbetaald of mislukt, dan vervalt een klaargezette aanvraag. Was hij
+   al verstuurd, dan komt er een taak om hem in te trekken.
+
+Er gaat nooit een mail weg zonder dat iemand op Versturen klikt. De ondertekening stel je in onder
+Instellingen → Mailbox. Zorg dat de bevestigingen van ALSO en TD Synnex in de gedeelde mailbox
+binnenkomen (adres bij de leverancier of een doorstuurregel); daar leest 5b ze straks uit.
