@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\SeoRestoreItem;
 use App\Models\Setting;
 use App\Models\SupplierItem;
+use App\Models\TextTemplate;
 use App\Models\WooCategory;
 
 /**
@@ -37,9 +38,9 @@ class AiWriter
           omgevingen (zoals onderwijs of retail) als die niet in de gegevens staan.
 
         Antwoord met alleen één JSON-object, zonder uitleg eromheen, met deze sleutels:
-        - "html_description": HTML met <h2>Productbeschrijving</h2> en een samenvatting van 2 tot 4 zinnen,
-          dan <h3>Belangrijkste kenmerken</h3> met een <ul> van 3 tot 5 punten, dan
-          <h3>Technische toelichting</h3> met 1 of 2 alinea's. Is er een fabrikant-URL, sluit dan af met
+        - "html_description": HTML met deze opbouw:
+        {{STRUCTURE}}
+          Is er een fabrikant-URL, sluit dan af met
           <p><a href="URL" target="_blank" rel="noopener">Meer informatie bij de fabrikant</a></p>.
           Alleen de tags h2, h3, p, ul, li, strong, a.
         - "short_description": 1 of 2 zinnen, zonder HTML.
@@ -48,6 +49,13 @@ class AiWriter
         - "seo_title": 40 tot 60 tekens, die begint met de focus keyphrase.
         - "seo_description": 120 tot 155 tekens, met de focus keyphrase.
         Zet de focus keyphrase letterlijk in de eerste alinea van de omschrijving, en verder hoogstens 1 of 2 keer.
+        TXT;
+
+    /** The structure when no text template fits the product. */
+    public const DEFAULT_STRUCTURE = <<<'TXT'
+        <h2>Productbeschrijving</h2> een samenvatting van 2 tot 4 zinnen.
+        <h3>Belangrijkste kenmerken</h3> een <ul> van 3 tot 5 punten.
+        <h3>Technische toelichting</h3> 1 of 2 alinea's.
         TXT;
 
     public function __construct(private readonly AiClient $ai, private readonly ManufacturerPage $pages) {}
@@ -74,8 +82,11 @@ class AiWriter
             $input .= "\n\nFocus keyphrases van andere producten (niet opnieuw gebruiken):\n- ".implode("\n- ", $used);
         }
 
+        $template = in_array('description', $parts, true) ? $this->template($product) : null;
+        $run->info($template ? "Tekstopbouw: {$template->name}" : 'Tekstopbouw: standaard (geen sjabloon past)');
+
         $before = $product->seo_score;
-        $answer = $this->ai->json($this->system(), $input);
+        $answer = $this->ai->json($this->system($template), $input);
         $run->info('Model: '.AiClient::provider().' / '.AiClient::model());
 
         $changes = [];
@@ -183,11 +194,25 @@ class AiWriter
             ->all();
     }
 
-    private function system(): string
+    private function system(?TextTemplate $template = null): string
     {
-        $extra = trim((string) Setting::read('ai.instructions'));
+        $structure = collect(explode("\n", trim($template?->structure ?: self::DEFAULT_STRUCTURE)))
+            ->map(fn ($line) => '  '.trim($line))->implode("\n");
+        $extra = collect([
+            $template?->instructions ? 'Voor deze productgroep ('.$template->name.'): '.trim($template->instructions) : null,
+            trim((string) Setting::read('ai.instructions')) ?: null,
+        ])->filter();
 
-        return self::SYSTEM.($extra !== '' ? "\n\nExtra instructies van de webshop:\n".$extra : '');
+        return str_replace('{{STRUCTURE}}', $structure, self::SYSTEM)
+            .($extra->isNotEmpty() ? "\n\nExtra instructies van de webshop:\n".$extra->implode("\n") : '');
+    }
+
+    /** The text template that applies to this product, if any. */
+    public function template(Product $product): ?TextTemplate
+    {
+        $icecat = $product->ean ? IcecatSheet::query()->where('ean', $product->ean)->first()?->read() : null;
+
+        return TextTemplate::for($product, $icecat);
     }
 
     /** Everything the model may use, as plain text. */

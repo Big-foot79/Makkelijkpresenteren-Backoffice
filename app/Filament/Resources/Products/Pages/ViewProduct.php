@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Pages;
 
+use App\Enrichment\AiWriter;
 use App\Enrichment\ApplicationAdvisor;
 use App\Enrichment\SeoCheck;
 use App\Filament\Resources\ContentProposals\ContentProposalResource;
@@ -129,6 +130,9 @@ class ViewProduct extends ViewRecord
                                     ->map(fn ($c) => '<li><span style="color:'.['good' => '#16a34a', 'ok' => '#d97706', 'bad' => '#dc2626'][$c['status']].'">●</span> <b>'.e($c['label']).':</b> '.e($c['detail']).'</li>')
                                     ->implode('').'</ul>'))
                             ->placeholder('Nog niet berekend'),
+                        TextEntry::make('text_template')
+                            ->label('Tekstopbouw')
+                            ->state(fn (Product $record) => app(AiWriter::class)->template($record)?->name ?? 'Standaard (geen sjabloon past)'),
                         TextEntry::make('manufacturer_url')
                             ->label('Fabrikantpagina')
                             ->url(fn (Product $record) => $record->manufacturer_url, shouldOpenInNewTab: true)

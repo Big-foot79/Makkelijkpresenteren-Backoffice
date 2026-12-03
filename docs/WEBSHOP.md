@@ -122,6 +122,24 @@ In Producten staat de kolom **SEO** (de tooltip noemt wat beter kan) en het filt
 een AI-voorstel zie je de score nu en met het voorstel. De AI krijgt dezelfde regels mee en de
 keyphrases die andere producten van dat merk al gebruiken.
 
+## Tekstopbouw per productgroep
+
+Onder Webshop → **Tekstopbouw** staat per productgroep hoe een omschrijving is opgebouwd: welke
+koppen er komen en wat eronder hoort. De AI volgt die opbouw. Er zijn vier startsjablonen: Montage,
+Projectoren, Videoconferencing en Displays. Elk sjabloon heeft de regel dat de AI een onderdeel
+alleen noemt als de gegevens het noemen, en anders de kop weglaat.
+
+Welk sjabloon geldt:
+1. **Gekoppelde webshopcategorie.** Subcategorieën horen erbij. Past een product in meer
+   sjablonen, dan wint de diepste categorie.
+2. **Reservewoorden.** Voor producten zonder webshopcategorie, zoals nieuwe concepten: woorden in de
+   categorie van Icecat of de distributeur, bijvoorbeeld "steun" of "projector". Het eerste sjabloon
+   in de lijst met een passend woord wint, dus de volgorde telt: Montage staat boven Displays.
+3. **Anders** de standaardopbouw: Productbeschrijving, Belangrijkste kenmerken, Technische toelichting.
+
+Het productscherm toont welk sjabloon geldt; de AI-run noemt het ook. Koppel na de deploy de
+categorieën aan de sjablonen; tot die tijd werken alleen de reservewoorden.
+
 ## Levenscyclus (fase 4e)
 
 Er wordt nooit iets verwijderd (besluit van 27 november 2026). Een product gaat van actief naar
