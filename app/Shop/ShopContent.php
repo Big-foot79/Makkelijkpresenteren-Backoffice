@@ -158,6 +158,8 @@ class ShopContent
                 'position' => $position,
             ], fn ($v) => $v !== null), $product->specifications ?? [], array_keys($product->specifications ?? []))),
             'categories' => array_map(fn ($id) => ['id' => (int) $id], $product->categories ?? []),
+            // Accepted accessories (mount advice), as the shop's upsells; only those already in the shop.
+            'upsell_ids' => Product::query()->whereIn('id', $product->upsell_ids ?? [])->whereNotNull('woo_id')->pluck('woo_id')->map(fn ($id) => (int) $id)->values()->all(),
             'mp_seo' => [
                 'title' => $product->seo_title,
                 'description' => $product->seo_description,

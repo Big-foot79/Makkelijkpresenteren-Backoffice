@@ -3,6 +3,7 @@
 use App\Jobs\ImportSupplierFeed;
 use App\Jobs\RefreshShopProducts;
 use App\Jobs\RunContentAudit;
+use App\Jobs\SmartEnrich;
 use App\Models\ShopConnection;
 use App\Models\Supplier;
 use Carbon\Carbon;
@@ -68,3 +69,9 @@ Schedule::job(new RunContentAudit)
     ->dailyAt('03:15')
     ->timezone('Europe/Amsterdam')
     ->name('content audit');
+
+// Mount advice and "Geschikt voor" proposals for all products (proposals only).
+Schedule::job(new SmartEnrich)
+    ->dailyAt('03:30')
+    ->timezone('Europe/Amsterdam')
+    ->name('smart enrichment');

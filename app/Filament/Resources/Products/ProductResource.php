@@ -4,12 +4,15 @@ namespace App\Filament\Resources\Products;
 
 use App\Enrichment\AiClient;
 use App\Enrichment\AiWriter;
+use App\Enrichment\ApplicationAdvisor;
 use App\Enrichment\Enricher;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\ViewProduct;
+use App\Filament\Resources\Products\RelationManagers\MountSuggestionsRelationManager;
 use App\Jobs\EnrichProduct;
 use App\Jobs\PublishProductContent;
+use App\Jobs\SmartEnrich;
 use App\Jobs\WriteProductTexts;
 use App\Models\Product;
 use App\Models\ShopConnection;
@@ -357,6 +360,42 @@ class ProductResource extends Resource
     public static function purchase(Product $record): ?array
     {
         return app(PurchasePrice::class)->forEan($record->ean);
+    }
+
+    public static function getRelations(): array
+    {
+        return [MountSuggestionsRelationManager::class];
+    }
+
+    /** Mount advice and "Geschikt voor" for this product: proposals only. */
+    public static function smartEnrichAction(): Action
+    {
+        return Action::make('smart_enrich')
+            ->label('Montage-advies en "Geschikt voor"')
+            ->icon(Heroicon::OutlinedLightBulb)
+            ->color('gray')
+            ->action(function (Product $record) {
+                SmartEnrich::dispatch($record->id);
+                Notification::make()->title('Voorstellen worden berekend')->body('Ververs de pagina over een paar seconden.')->success()->send();
+            });
+    }
+
+    /** Confirm what the product is meant for; the confirmed ones become the attribute "Geschikt voor". */
+    public static function applicationsAction(): Action
+    {
+        return Action::make('applications')
+            ->label('"Geschikt voor" bevestigen')
+            ->icon(Heroicon::OutlinedCheckBadge)
+            ->color(fn (Product $record) => collect($record->applications ?? [])->contains(fn ($a) => $a['status'] === 'proposed') ? 'warning' : 'gray')
+            ->modalDescription('Aangevinkt = bevestigd en zichtbaar in de webshop als "Geschikt voor" (na publiceren). Niet aangevinkt = afgewezen; dat voorstel komt niet terug.')
+            ->fillForm(fn (Product $record) => ['confirmed' => collect($record->applications ?? [])->filter(fn ($a) => $a['status'] !== 'rejected')->keys()->all()])
+            ->schema(fn (Product $record) => [
+                CheckboxList::make('confirmed')
+                    ->hiddenLabel()
+                    ->options(ApplicationAdvisor::APPLICATIONS)
+                    ->descriptions(collect($record->applications ?? [])->map(fn ($a) => ($a['status'] === 'proposed' ? 'Voorstel: ' : '').$a['reason'])->all()),
+            ])
+            ->action(fn (Product $record, array $data) => app(ApplicationAdvisor::class)->decide($record, $data['confirmed'] ?? []));
     }
 
     public static function getPages(): array

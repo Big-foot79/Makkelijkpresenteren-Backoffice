@@ -158,3 +158,25 @@ met de hand te starten. Ze werkt met vaste regels, zonder AI, en verandert zelf 
 Een genegeerde bevinding blijft genegeerd zolang de tekst niet verandert. Een bevinding die is
 opgelost, verdwijnt bij de volgende controle. Vanuit de lijst kun je de producten laten herschrijven
 door de AI (als concept). Daarna publiceer je ze in één keer via Producten → selectie → Publiceren.
+
+**4d — Slim verrijken** (klaar). Alleen voorstellen, met de reden erbij; jij beslist.
+- **Montage-advies** (productscherm → tabel "Montage-advies"). Een beugel, standaard of trolley in
+  de backoffice wordt voorgesteld bij een scherm als die op drie punten past:
+    1. het VESA-patroon van het scherm staat in de lijst van de beugel of ligt tussen het minimum en
+       maximum ervan;
+    2. het gewicht van het scherm (zonder voet; anders het gewicht van de distributeur) is niet
+       hoger dan de maximale belasting;
+    3. de beelddiagonaal valt binnen het schermbereik van de beugel, als die er een opgeeft.
+
+  Een beugel zonder VESA-gegevens of maximale belasting wordt nooit voorgesteld. Er komen
+  hoogstens 8 voorstellen per scherm, beste eerst. Een geaccepteerde beugel wordt bij het
+  publiceren een upsell in de shop. Een afgewezen beugel komt niet terug.
+- **Geschikt voor** (digital signage, digitaal schoolbord, vergaderruimte, presentatie), afgeleid
+  met vaste regels uit specificaties en categorie, bijvoorbeeld: 24/7, ≥ 450 cd/m², OPS-slot,
+  touch ≥ 65", Google EDLA, Teams/Zoom, projector. Met **"Geschikt voor" bevestigen** wordt een
+  bevestigde toepassing het attribuut "Geschikt voor" (na publiceren). Afgewezen voorstellen
+  komen niet terug.
+- **Bronnen.** De specificaties van het product, de Icecat-kenmerken en het gewicht van de
+  distributeur.
+- **Wanneer.** Elke nacht om 03:30 voor alle producten, of op het productscherm met de knop
+  "Montage-advies en 'Geschikt voor'".

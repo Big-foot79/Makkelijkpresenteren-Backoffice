@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Pages;
 
+use App\Enrichment\ApplicationAdvisor;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
 use App\Models\IcecatSheet;
@@ -108,6 +109,13 @@ class ViewProduct extends ViewRecord
                             ->url(fn (Product $record) => $record->manufacturer_url, shouldOpenInNewTab: true)
                             ->limit(60)
                             ->placeholder(fn (Product $record) => $record->manufacturer_checked_at ? 'Niet gevonden' : '—'),
+                        TextEntry::make('applications')
+                            ->label('Geschikt voor')
+                            ->state(fn (Product $record) => collect($record->applications ?? [])
+                                ->reject(fn ($a) => $a['status'] === 'rejected')
+                                ->map(fn ($a, $k) => (ApplicationAdvisor::APPLICATIONS[$k] ?? $k).($a['status'] === 'proposed' ? ' (voorstel)' : ''))
+                                ->implode(', ') ?: null)
+                            ->placeholder('—'),
                         TextEntry::make('specs_count')
                             ->label('Specificaties')
                             ->state(fn (Product $record) => count($record->specifications ?? []).' specificaties, '.count($record->categories ?? []).' categorieën'),
@@ -245,6 +253,8 @@ class ViewProduct extends ViewRecord
             ProductResource::publishAction(),
             ProductResource::enrichAction(),
             ProductResource::writeTextsAction(),
+            ProductResource::smartEnrichAction(),
+            ProductResource::applicationsAction(),
             EditAction::make()->label('Bewerken'),
             DeleteAction::make()
                 ->label('Concept verwijderen')

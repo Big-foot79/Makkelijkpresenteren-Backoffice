@@ -23,7 +23,7 @@ class Product extends Model
     protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at'];
 
     /** Content fields: a change makes the content a concept again until it is published. */
-    public const CONTENT_FIELDS = ['name', 'short_description', 'description', 'images', 'specifications', 'categories', 'seo_title', 'seo_description', 'focus_keyword'];
+    public const CONTENT_FIELDS = ['name', 'short_description', 'description', 'images', 'specifications', 'categories', 'seo_title', 'seo_description', 'focus_keyword', 'upsell_ids'];
 
     public const CONTENT_STATUSES = [
         'concept' => 'Concept',
@@ -50,6 +50,8 @@ class Product extends Model
             'specifications' => 'array',
             'categories' => 'array',
             'content_published_at' => 'datetime',
+            'applications' => 'array',
+            'upsell_ids' => 'array',
         ];
     }
 
@@ -70,6 +72,12 @@ class Product extends Model
     public function wooProduct(): HasOne
     {
         return $this->hasOne(WooProduct::class);
+    }
+
+    /** Mount proposals for this display. */
+    public function mountSuggestions(): HasMany
+    {
+        return $this->hasMany(MountSuggestion::class, 'display_id');
     }
 
     public function supplierItems(): HasMany
