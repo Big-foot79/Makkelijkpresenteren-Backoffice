@@ -40,7 +40,7 @@ verandert niets in de mailbox: berichten blijven ongelezen en op hun plek.
    Test-ServicePrincipalAuthorization -Identity <toepassings-id> -Resource bids@pro-vision.nl
    ```
 
-   Het kan tot een uur duren voor de rechten werken.
+   Het kan een half uur tot twee uur duren voor de rechten werken.
 5. **Testen.** Werk → Postvak → **Verbinding testen**, daarna **Nu ophalen**. De eerste keer haalt
    de backoffice de berichten van de afgelopen 14 dagen op.
 
