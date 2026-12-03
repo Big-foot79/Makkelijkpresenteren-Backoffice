@@ -16,6 +16,7 @@ use App\Jobs\PublishProductContent;
 use App\Jobs\SmartEnrich;
 use App\Jobs\SyncShopProducts;
 use App\Jobs\WriteProductTexts;
+use App\Models\Advice;
 use App\Models\Product;
 use App\Models\ShopConnection;
 use App\Models\WooCategory;
@@ -264,6 +265,11 @@ class ProductResource extends Resource
                 SelectFilter::make('availability')->label('Beschikbaarheid')->options(StockAvailability::STATUS_LABELS),
                 SelectFilter::make('status')->label('Publicatie')->options(Product::STATUSES),
                 SelectFilter::make('content_status')->label('Inhoud')->options(Product::CONTENT_STATUSES),
+                TernaryFilter::make('advice')
+                    ->label('Ons advies')
+                    ->trueLabel('Met advies')
+                    ->falseLabel('Zonder advies')
+                    ->queries(true: fn (Builder $query) => $query->whereHas('advices'), false: fn (Builder $query) => $query->whereDoesntHave('advices')),
                 SelectFilter::make('seo')
                     ->label('SEO-indicatie')
                     ->options(SeoCheck::RATINGS + ['keyphrase_unique' => 'Keyphrase dubbel'])
@@ -288,6 +294,23 @@ class ProductResource extends Resource
                 EditAction::make(),
             ])
             ->toolbarActions([
+                BulkAction::make('attach_advice')
+                    ->label('Advies koppelen')
+                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->schema([
+                        Select::make('advice_id')
+                            ->label('Advies')
+                            ->options(fn () => Advice::query()->orderBy('title')->pluck('title', 'id'))
+                            ->searchable()
+                            ->required()
+                            ->helperText('De producten worden concepten; het advies gaat mee bij het publiceren.'),
+                    ])
+                    ->action(function (Collection $records, array $data) {
+                        Advice::findOrFail($data['advice_id'])->products()->syncWithoutDetaching($records->modelKeys());
+                        Advice::touchProducts($records->modelKeys());
+                        Notification::make()->title("Advies gekoppeld aan {$records->count()} producten")->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
                 BulkAction::make('publish')
                     ->label('Publiceren')
                     ->icon(Heroicon::OutlinedCloudArrowUp)

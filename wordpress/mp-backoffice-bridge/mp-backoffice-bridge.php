@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Makkelijkpresenteren Backoffice Bridge
  * Description: Opens the Yoast SEO fields of products to the backoffice (WooCommerce REST API field "mp_seo") and shows the backoffice's availability on the product page.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -32,6 +32,11 @@
  * Lifecycle (always on): a product the backoffice archived (_mp_archived) redirects with a 301 to
  * _mp_redirect_url (the successor), or else to its product category. A phased-out product with a
  * successor (_mp_successor_url) shows a link to it under the availability.
+ *
+ * Ons advies (1.4.0): the backoffice writes _mp_advice, a JSON list of {heading, body, author, role}:
+ * advice written by a person, not by AI. Under WooCommerce > Settings > Products > Inventory,
+ * "Ons advies tonen" places it under the product summary or as a product tab; or use the shortcode
+ * [mp_advies]. Markup: section.mp-advice > h2.mp-advice__heading, div.mp-advice__body, p.mp-advice__author.
  */
 defined('ABSPATH') || exit;
 
@@ -48,6 +53,8 @@ final class MP_Backoffice_Bridge
 
     private const OPTION = 'mp_bridge_show_availability';
 
+    private const ADVICE_OPTION = 'mp_bridge_show_advice';
+
     public static function boot(): void
     {
         add_action('rest_api_init', [self::class, 'register_fields']);
@@ -56,6 +63,15 @@ final class MP_Backoffice_Bridge
         // Availability on the product page.
         add_filter('woocommerce_inventory_settings', [self::class, 'settings']);
         add_shortcode('mp_beschikbaarheid', fn () => self::availability_html(wc_get_product(get_the_ID())));
+
+        // Ons advies.
+        add_shortcode('mp_advies', fn () => self::advice_html(wc_get_product(get_the_ID())));
+
+        match (get_option(self::ADVICE_OPTION, 'no')) {
+            'summary' => add_action('woocommerce_after_single_product_summary', [self::class, 'print_advice'], 5),
+            'tab' => add_filter('woocommerce_product_tabs', [self::class, 'advice_tab']),
+            default => null,
+        };
 
         if (get_option(self::OPTION, 'no') === 'yes') {
             add_action('woocommerce_single_product_summary', [self::class, 'print_availability'], 15);
@@ -102,11 +118,70 @@ final class MP_Backoffice_Bridge
             'default' => 'no',
         ];
 
+        $advice = [
+            'title' => 'Ons advies tonen',
+            'desc' => 'Het advies uit de backoffice ("Ons advies voor …", met naam). Of zet de shortcode [mp_advies] zelf in het producttemplate.',
+            'id' => self::ADVICE_OPTION,
+            'type' => 'select',
+            'default' => 'no',
+            'options' => ['no' => 'Niet automatisch (shortcode)', 'summary' => 'Onder de productsamenvatting', 'tab' => 'Als tabblad "Ons advies"'],
+        ];
+
         // Before the closing "sectionend" of the inventory section.
         $end = array_key_last($settings);
-        array_splice($settings, $end, 0, [$field]);
+        array_splice($settings, $end, 0, [$field, $advice]);
 
         return $settings;
+    }
+
+    /** @return list<array{heading: string, body: string, author: ?string, role: ?string}> */
+    private static function advices($product): array
+    {
+        if (! $product instanceof WC_Product) {
+            return [];
+        }
+
+        $list = json_decode((string) $product->get_meta('_mp_advice'), true);
+
+        return is_array($list) ? array_values(array_filter($list, fn ($a) => is_array($a) && ! empty($a['body']))) : [];
+    }
+
+    public static function advice_html($product, bool $withHeading = true): string
+    {
+        $html = '';
+
+        foreach (self::advices($product) as $advice) {
+            $by = implode(', ', array_filter([$advice['author'] ?? '', $advice['role'] ?? '']));
+            $html .= '<section class="mp-advice">'
+                .($withHeading ? '<h2 class="mp-advice__heading">'.esc_html($advice['heading'] ?? 'Ons advies').'</h2>' : '')
+                .'<div class="mp-advice__body">'.wp_kses($advice['body'], ['p' => [], 'br' => [], 'strong' => [], 'em' => [], 'ul' => [], 'ol' => [], 'li' => []]).'</div>'
+                .($by !== '' ? '<p class="mp-advice__author">— '.esc_html($by).'</p>' : '')
+                .'</section>';
+        }
+
+        return $html;
+    }
+
+    public static function print_advice(): void
+    {
+        global $product;
+
+        echo self::advice_html($product); // escaped inside
+    }
+
+    public static function advice_tab(array $tabs): array
+    {
+        global $product;
+
+        if (self::advices($product) !== []) {
+            $tabs['mp_advice'] = [
+                'title' => 'Ons advies',
+                'priority' => 15,
+                'callback' => fn () => print (self::advice_html($GLOBALS['product'])),
+            ];
+        }
+
+        return $tabs;
     }
 
     public static function print_availability(): void

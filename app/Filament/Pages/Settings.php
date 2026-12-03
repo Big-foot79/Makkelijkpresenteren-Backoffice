@@ -43,6 +43,7 @@ class Settings extends Page
         'ai.openai_model' => false,
         'ai.instructions' => false,
         'ai.use_examples' => false,
+        'ai.banned_phrases' => false,
         'serpapi.key' => true,
         'seo_restore.url' => false,
         'seo_restore.key' => true,
@@ -127,6 +128,11 @@ class Settings extends Page
                             ->label('Extra instructies voor de teksten')
                             ->rows(4)
                             ->placeholder('Bijv.: spreek de lezer aan met "u"; noem bij displays altijd of ze geschikt zijn voor 24/7-gebruik.')
+                            ->columnSpanFull(),
+                        Textarea::make('ai.banned_phrases')
+                            ->label('Woorden die als AI klinken')
+                            ->rows(5)
+                            ->helperText('Eén per regel. De AI mag ze niet gebruiken en de inhoudscontrole markeert ze ("Klinkt als AI").')
                             ->columnSpanFull(),
                         Toggle::make('ai.use_examples')
                             ->label('Eigen SEO als voorbeeld meegeven')

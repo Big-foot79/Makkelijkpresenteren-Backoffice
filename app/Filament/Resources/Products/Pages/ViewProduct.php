@@ -5,9 +5,11 @@ namespace App\Filament\Resources\Products\Pages;
 use App\Enrichment\AiWriter;
 use App\Enrichment\ApplicationAdvisor;
 use App\Enrichment\SeoCheck;
+use App\Filament\Resources\Advices\AdviceResource;
 use App\Filament\Resources\ContentProposals\ContentProposalResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
+use App\Models\Advice;
 use App\Models\ContentProposal;
 use App\Models\IcecatSheet;
 use App\Models\Product;
@@ -19,8 +21,12 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -130,6 +136,12 @@ class ViewProduct extends ViewRecord
                                     ->map(fn ($c) => '<li><span style="color:'.['good' => '#16a34a', 'ok' => '#d97706', 'bad' => '#dc2626'][$c['status']].'">●</span> <b>'.e($c['label']).':</b> '.e($c['detail']).'</li>')
                                     ->implode('').'</ul>'))
                             ->placeholder('Nog niet berekend'),
+                        TextEntry::make('advice')
+                            ->label('Ons advies')
+                            ->columnSpanFull()
+                            ->state(fn (Product $record) => ($advices = Advice::forShop($record)) ? new HtmlString(collect($advices)->map(fn ($a) => '<div style="border-left:3px solid #d97706;padding-left:.75rem;margin-bottom:.75rem"><b>'.e($a['heading']).'</b>'.$a['body']
+                                .($a['author'] ? '<div style="opacity:.7">— '.e(collect([$a['author'], $a['role']])->filter()->implode(', ')).'</div>' : '').'</div>')->implode('')) : null)
+                            ->placeholder('Nog geen advies. De basis komt uit AI; het advies schrijf je zelf (knop "Ons advies").'),
                         TextEntry::make('text_template')
                             ->label('Tekstopbouw')
                             ->state(fn (Product $record) => app(AiWriter::class)->template($record)?->name ?? 'Standaard (geen sjabloon past)'),
@@ -276,6 +288,48 @@ class ViewProduct extends ViewRecord
             : new HtmlString($lines->implode('<br>'));
     }
 
+    /** Link an existing advice (a series) or write one for this product. */
+    private function adviceAction(): Action
+    {
+        return Action::make('advice')
+            ->label('Ons advies')
+            ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->color('gray')
+            ->modalWidth('3xl')
+            ->modalDescription('Waarom raden jullie dit product aan, voor welk doel, en waarvoor juist niet? In je eigen woorden; de AI schrijft dit niet.')
+            ->schema(fn (Product $record) => [
+                Radio::make('mode')
+                    ->label('')
+                    ->options(['existing' => 'Bestaand advies koppelen (bijv. voor de hele serie)', 'new' => 'Nieuw advies schrijven'])
+                    ->default(Advice::exists() ? 'existing' : 'new')
+                    ->live(),
+                Select::make('advice_ids')
+                    ->label('Advies')
+                    ->multiple()
+                    ->searchable()
+                    ->options(fn () => Advice::query()->orderBy('title')->pluck('title', 'id'))
+                    ->default($record->advices()->pluck('advices.id')->all())
+                    ->visible(fn ($get) => $get('mode') === 'existing'),
+                Group::make(AdviceResource::fields())
+                    ->visible(fn ($get) => $get('mode') === 'new'),
+            ])
+            ->fillForm(fn (Product $record) => [
+                'title' => $record->name,
+                'application' => collect($record->applications ?? [])->filter(fn ($a) => $a['status'] === 'confirmed')->keys()->first(),
+            ])
+            ->action(function (Product $record, array $data) {
+                if ($data['mode'] === 'new') {
+                    $advice = Advice::create(collect($data)->only(['title', 'application', 'body', 'author_name', 'author_role'])->all() + ['created_by_user_id' => auth()->id()]);
+                    $advice->products()->attach($record->id);
+                } else {
+                    $record->advices()->sync($data['advice_ids'] ?? []);
+                }
+
+                Advice::touchProducts([$record->id]);
+                Notification::make()->title('Advies opgeslagen')->body('Het product is een concept; het advies gaat mee bij het publiceren.')->success()->send();
+            });
+    }
+
     /** All open AI proposals of this product, old next to new, taken over in one go. */
     private function proposalsAction(): Action
     {
@@ -311,6 +365,7 @@ class ViewProduct extends ViewRecord
             ProductResource::smartEnrichAction(),
             ProductResource::applicationsAction(),
             $this->proposalsAction(),
+            $this->adviceAction(),
             EditAction::make()->label('Bewerken'),
             ActionGroup::make([
                 ProductResource::phaseOutAction(),

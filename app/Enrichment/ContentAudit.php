@@ -24,6 +24,9 @@ class ContentAudit
         'lorem ipsum', '{{', '}}', '[productnaam', '[product', 'n/a', 'todo', '```', 'chatgpt',
     ];
 
+    /** @var list<string>|null */
+    private ?array $banned = null;
+
     public function run(JobRun $run): string
     {
         $brands = $this->brands();
@@ -75,6 +78,14 @@ class ContentAudit
             foreach ($brands as $lower => $written) {
                 if ($lower !== $own && ! str_contains($own, $lower) && preg_match('/(?<![\p{L}\p{N}])'.preg_quote($lower, '/').'(?![\p{L}\p{N}])/u', $plain)) {
                     $findings[] = ['type' => 'other_brand', 'severity' => 'medium', 'field' => $field, 'detail' => "Noemt {$written}"];
+                }
+            }
+
+            if ($field !== 'seo_title') {
+                foreach ($this->banned ??= AiWriter::bannedPhrases() as $phrase) {
+                    if (preg_match('/(?<![\p{L}\p{N}])'.preg_quote($phrase, '/').'(?![\p{L}\p{N}])/u', $plain)) {
+                        $findings[] = ['type' => 'ai_phrase', 'severity' => 'low', 'field' => $field, 'detail' => "Bevat \"{$phrase}\""];
+                    }
                 }
             }
 

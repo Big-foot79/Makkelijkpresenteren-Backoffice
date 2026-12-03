@@ -140,6 +140,31 @@ Welk sjabloon geldt:
 Het productscherm toont welk sjabloon geldt; de AI-run noemt het ook. Koppel na de deploy de
 categorieën aan de sjablonen; tot die tijd werken alleen de reservewoorden.
 
+## Ons advies (fase 4f)
+
+De basis (omschrijving, kenmerken, specificaties) mag uit AI komen: die is feitelijk en goed te
+vergelijken. **Ons advies** komt nooit van de AI. Het zegt in jullie eigen woorden waarom je een
+product aanraadt voor een doel, en waarvoor juist niet (besluit van 3 december 2026).
+
+- **Schrijven.** Webshop → **Ons advies**, of op een product de knop **Ons advies**. Je schrijft
+  gewoon tekst: een lege regel is een nieuwe alinea, "- " is een opsommingsteken. Inspreken kan ook
+  (Windows: Win+H). Hulpvragen staan bij het veld. **Taal nakijken** laat de AI alleen spelling en
+  zinsbouw verbeteren, zonder iets toe te voegen of de toon te veranderen.
+- **Eén advies voor een serie.** Een advies kan aan veel producten hangen. In Producten filteren
+  (bijv. op merk), selecteren en dan **Advies koppelen**. Een product kan ook een eigen advies
+  krijgen; het meest specifieke advies (met de minste producten) staat dan bovenaan.
+- **Doel.** Met een doel wordt de kop in de shop "Ons advies voor digital signage"; zonder doel
+  is het "Ons advies".
+- **Overzicht.** Het filter **Ons advies: zonder** in Producten toont waar nog geen advies is.
+- **In de shop.** Het advies gaat mee bij het publiceren (`_mp_advice`). De brug-plugin vanaf
+  versie 1.4.0 toont het als eigen blok met naam: onder de productsamenvatting, als tabblad of via
+  de shortcode `[mp_advies]`. Dit zet je aan onder WooCommerce → Instellingen → Producten → Voorraad
+  → "Ons advies tonen".
+
+**Minder AI-taal.** Onder Instellingen → AI-teksten staat een lijst met woorden die als AI klinken,
+zoals "naadloos", "ideale keuze" en "of je nu". De AI mag ze niet gebruiken en de inhoudscontrole
+markeert ze als "Klinkt als AI". De lijst is aan te vullen.
+
 ## Levenscyclus (fase 4e)
 
 Er wordt nooit iets verwijderd (besluit van 27 november 2026). Een product gaat van actief naar

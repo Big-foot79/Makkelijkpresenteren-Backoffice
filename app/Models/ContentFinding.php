@@ -14,6 +14,7 @@ class ContentFinding extends Model
         'other_brand' => 'Ander merk in de tekst',
         'foreign_link' => 'Link naar andere site',
         'leftover' => 'Restant van AI of sjabloon',
+        'ai_phrase' => 'Klinkt als AI',
         'duplicate' => 'Zelfde tekst als ander product',
         'seo_missing' => 'SEO-veld leeg',
         'seo_length' => 'SEO-veld te lang',

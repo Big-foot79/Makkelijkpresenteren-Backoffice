@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\SupplierItem;
 use App\Models\TextTemplate;
 use App\Models\WooCategory;
+use App\Support\SafeHtml;
 
 /**
  * Writes the product texts with AI, based on the n8n prompt (docs/VERRIJKING.md): only from the data
@@ -198,13 +199,22 @@ class AiWriter
     {
         $structure = collect(explode("\n", trim($template?->structure ?: self::DEFAULT_STRUCTURE)))
             ->map(fn ($line) => '  '.trim($line))->implode("\n");
+        $banned = self::bannedPhrases();
         $extra = collect([
+            $banned !== [] ? 'Gebruik deze woorden en uitdrukkingen nergens; ze klinken als AI: '.implode(', ', $banned).'.' : null,
             $template?->instructions ? 'Voor deze productgroep ('.$template->name.'): '.trim($template->instructions) : null,
             trim((string) Setting::read('ai.instructions')) ?: null,
         ])->filter();
 
         return str_replace('{{STRUCTURE}}', $structure, self::SYSTEM)
             .($extra->isNotEmpty() ? "\n\nExtra instructies van de webshop:\n".$extra->implode("\n") : '');
+    }
+
+    /** @return list<string> phrases that make a text sound like AI (Instellingen → AI-teksten) */
+    public static function bannedPhrases(): array
+    {
+        return collect(preg_split('/\R/', (string) Setting::read('ai.banned_phrases', '')))
+            ->map(fn ($p) => mb_strtolower(trim($p)))->filter()->unique()->values()->all();
     }
 
     /** The text template that applies to this product, if any. */
@@ -272,12 +282,7 @@ class AiWriter
 
     private static function cleanHtml(string $html): string
     {
-        $html = strip_tags($html, '<h2><h3><p><ul><li><strong><a>');
-
-        // Links only to http(s), always opening in a new tab.
-        return preg_replace_callback('/<a\s[^>]*href="([^"]*)"[^>]*>/i', fn ($m) => str_starts_with($m[1], 'http')
-            ? '<a href="'.e($m[1]).'" target="_blank" rel="noopener">'
-            : '<a>', $html);
+        return SafeHtml::clean($html, ['h2', 'h3', 'p', 'ul', 'li', 'strong', 'a']);
     }
 
     private static function plain(mixed $value, int $max): ?string

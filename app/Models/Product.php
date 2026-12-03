@@ -8,6 +8,7 @@ use App\Suppliers\StockAvailability;
 use App\Support\Brands;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -88,6 +89,11 @@ class Product extends Model
     public function successor(): BelongsTo
     {
         return $this->belongsTo(self::class, 'successor_id');
+    }
+
+    public function advices(): BelongsToMany
+    {
+        return $this->belongsToMany(Advice::class);
     }
 
     public function contentProposals(): HasMany

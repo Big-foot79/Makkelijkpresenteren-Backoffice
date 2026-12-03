@@ -2,6 +2,7 @@
 
 namespace App\Shop;
 
+use App\Models\Advice;
 use App\Models\JobRun;
 use App\Models\Product;
 use App\Models\WooProduct;
@@ -160,6 +161,8 @@ class ShopContent
             'categories' => array_map(fn ($id) => ['id' => (int) $id], $product->categories ?? []),
             // Accepted accessories (mount advice), as the shop's upsells; only those already in the shop.
             'upsell_ids' => Product::query()->whereIn('id', $product->upsell_ids ?? [])->whereNotNull('woo_id')->pluck('woo_id')->map(fn ($id) => (int) $id)->values()->all(),
+            // "Ons advies", written by a person; the bridge plugin shows it as its own block.
+            'meta_data' => [['key' => '_mp_advice', 'value' => ($advice = Advice::forShop($product)) ? json_encode($advice, JSON_UNESCAPED_UNICODE) : '']],
             'mp_seo' => [
                 'title' => $product->seo_title,
                 'description' => $product->seo_description,
