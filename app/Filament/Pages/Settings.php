@@ -42,6 +42,9 @@ class Settings extends Page
         'ai.openai_model' => false,
         'ai.instructions' => false,
         'serpapi.key' => true,
+        'seo_restore.url' => false,
+        'seo_restore.key' => true,
+        'seo_restore.secret' => true,
     ];
 
     public ?array $data = [];
@@ -121,6 +124,17 @@ class Settings extends Page
                             ->rows(4)
                             ->placeholder('Bijv.: spreek de lezer aan met "u"; noem bij displays altijd of ze geschikt zijn voor 24/7-gebruik.')
                             ->columnSpanFull(),
+                    ]),
+                Section::make('SEO herstellen (oude site)')
+                    ->description('Alleen-lezen. Op de oude site: de plugin "Makkelijkpresenteren Backoffice Bridge" installeren en onder WooCommerce → Instellingen → Geavanceerd → REST API een sleutel met rechten "Lezen" aanmaken.')
+                    ->columns(2)
+                    ->collapsible()
+                    ->schema([
+                        TextInput::make('seo_restore.url')->label('Adres van de oude site')->url()->placeholder('https://makkelijkpresenteren.nl')->columnSpanFull(),
+                        TextInput::make('seo_restore.key')->label('Consumer key (lezen)')->password()->revealable()
+                            ->placeholder(fn () => Setting::isSet('seo_restore.key') ? 'Ingesteld (leeg laten om te houden)' : 'ck_…'),
+                        TextInput::make('seo_restore.secret')->label('Consumer secret (lezen)')->password()->revealable()
+                            ->placeholder(fn () => Setting::isSet('seo_restore.secret') ? 'Ingesteld (leeg laten om te houden)' : 'cs_…'),
                     ]),
             ]);
     }

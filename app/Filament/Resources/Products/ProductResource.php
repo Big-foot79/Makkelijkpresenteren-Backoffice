@@ -325,10 +325,15 @@ class ProductResource extends Resource
                     ->color('gray')
                     ->visible(fn () => AiClient::configured())
                     ->requiresConfirmation()
-                    ->modalDescription('Omschrijving, korte omschrijving en SEO worden opnieuw geschreven, als concept.')
-                    ->action(function (Collection $records) {
-                        $records->each(fn (Product $p) => WriteProductTexts::dispatch($p->id));
-                        Notification::make()->title("{$records->count()} producten worden herschreven")->success()->send();
+                    ->modalDescription('Het resultaat wordt een concept.')
+                    ->schema([
+                        CheckboxList::make('parts')->label('Wat schrijven')->options(AiWriter::PARTS)->default(array_keys(AiWriter::PARTS))->required(),
+                        Toggle::make('only_empty_seo')->label('Alleen producten zonder SEO-titel')->helperText('Handig na het SEO-herstel: de rest blijft zoals het is.'),
+                    ])
+                    ->action(function (Collection $records, array $data) {
+                        $todo = $data['only_empty_seo'] ? $records->filter(fn (Product $p) => blank($p->seo_title)) : $records;
+                        $todo->each(fn (Product $p) => WriteProductTexts::dispatch($p->id, $data['parts']));
+                        Notification::make()->title("{$todo->count()} producten worden herschreven")->success()->send();
                     })
                     ->deselectRecordsAfterCompletion(),
             ]);
