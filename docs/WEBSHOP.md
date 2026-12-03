@@ -99,6 +99,29 @@ herstellen**. Voorbeelden van hetzelfde merk gaan voor, daarna die uit dezelfde 
 volgt de stijl, opbouw en lengte en neemt geen tekst letterlijk over. Uit te zetten onder
 Instellingen → AI-teksten → **Eigen SEO als voorbeeld meegeven**.
 
+## SEO-indicatie
+
+Elk product krijgt een SEO-score van 0 tot 100, zoals de stoplichten van Yoast. 75 of meer is
+**Goed**, 45 tot 74 is **Kan beter** en lager is **Slecht**. De score zegt of de teksten goed
+zijn opgezet voor zoekmachines, niet of het product echt gevonden wordt. Dat laat Search Console
+zien (fase 8).
+
+| Controle | Goed |
+|---|---|
+| Focus keyphrase | ingevuld, hoogstens 4 woorden |
+| Keyphrase uniek | geen ander product (behalve gearchiveerde) heeft dezelfde |
+| SEO-titel | 40–60 tekens, begint met de keyphrase, uniek |
+| Metabeschrijving | 120–156 tekens, met de keyphrase |
+| Omschrijving | minstens 200 woorden, keyphrase in de eerste alinea, dichtheid 0,5–3%, tussenkoppen |
+| URL | bevat de woorden van de keyphrase (alleen een tip: een URL wijzigen kost een doorverwijzing) |
+
+De score wordt bijgewerkt zodra een van deze teksten verandert, en elke nacht met de
+inhoudscontrole voor alle producten, want een dubbele keyphrase hangt ook van andere producten af.
+In Producten staat de kolom **SEO** (de tooltip noemt wat beter kan) en het filter
+**SEO-indicatie**, ook op **Keyphrase dubbel**. Het productscherm toont alle controles met uitleg. Bij
+een AI-voorstel zie je de score nu en met het voorstel. De AI krijgt dezelfde regels mee en de
+keyphrases die andere producten van dat merk al gebruiken.
+
 ## Levenscyclus (fase 4e)
 
 Er wordt nooit iets verwijderd (besluit van 27 november 2026). Een product gaat van actief naar

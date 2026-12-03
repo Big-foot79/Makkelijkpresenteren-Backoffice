@@ -6,6 +6,7 @@ use App\Enrichment\AiClient;
 use App\Enrichment\AiWriter;
 use App\Enrichment\ApplicationAdvisor;
 use App\Enrichment\Enricher;
+use App\Enrichment\SeoCheck;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\ViewProduct;
@@ -249,12 +250,30 @@ class ProductResource extends Resource
                     ->color(fn (?string $state) => ['published' => 'success', 'concept' => 'warning'][$state] ?? 'gray')
                     ->placeholder('Nog niet overgenomen')
                     ->toggleable(),
+                TextColumn::make('seo_score')
+                    ->label('SEO')
+                    ->badge()
+                    ->sortable()
+                    ->color(fn (?int $state) => SeoCheck::color(SeoCheck::rating($state)))
+                    ->tooltip(fn (Product $record) => collect($record->seo_checks ?? [])->where('status', '!=', 'good')->pluck('label')->implode(', ') ?: null)
+                    ->placeholder('—')
+                    ->toggleable(),
                 TextColumn::make('woo_synced_at')->label('Naar webshop')->since()->placeholder('nog niet')->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('availability')->label('Beschikbaarheid')->options(StockAvailability::STATUS_LABELS),
                 SelectFilter::make('status')->label('Publicatie')->options(Product::STATUSES),
                 SelectFilter::make('content_status')->label('Inhoud')->options(Product::CONTENT_STATUSES),
+                SelectFilter::make('seo')
+                    ->label('SEO-indicatie')
+                    ->options(SeoCheck::RATINGS + ['keyphrase_unique' => 'Keyphrase dubbel'])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        'good' => $query->where('seo_score', '>=', 75),
+                        'ok' => $query->whereBetween('seo_score', [45, 74]),
+                        'bad' => $query->where('seo_score', '<', 45),
+                        'keyphrase_unique' => $query->where('seo_checks', 'like', '%"key":"keyphrase_unique","label":"Keyphrase uniek","status":"bad"%'),
+                        default => $query,
+                    }),
                 TernaryFilter::make('in_shop')
                     ->label('In de webshop')
                     ->queries(true: fn (Builder $query) => $query->whereNotNull('woo_id'), false: fn (Builder $query) => $query->whereNull('woo_id')),

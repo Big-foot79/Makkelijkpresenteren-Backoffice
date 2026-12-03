@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enrichment\SeoCheck;
 use App\Models\Concerns\RecordsChanges;
 use App\Suppliers\StockAvailability;
 use App\Support\Brands;
@@ -21,7 +22,7 @@ class Product extends Model
     protected $guarded = [];
 
     /** Sync bookkeeping and the daily availability are no product changes worth a history line. */
-    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at', 'unavailable_since'];
+    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at', 'unavailable_since', 'seo_score', 'seo_checks'];
 
     /** Content fields: a change makes the content a concept again until it is published. */
     public const CONTENT_FIELDS = ['name', 'short_description', 'description', 'images', 'specifications', 'categories', 'seo_title', 'seo_description', 'focus_keyword', 'upsell_ids'];
@@ -56,6 +57,7 @@ class Product extends Model
             'unavailable_since' => 'date',
             'phase_out_proposed_at' => 'datetime',
             'upsell_ids' => 'array',
+            'seo_checks' => 'array',
         ];
     }
 
@@ -69,6 +71,11 @@ class Product extends Model
             // Edited content waits for "Publiceren"; taking it over from the shop sets the status itself.
             if ($product->exists && $product->isDirty(self::CONTENT_FIELDS) && ! $product->isDirty('content_status')) {
                 $product->content_status = 'concept';
+            }
+
+            // The SEO indication follows the texts it is based on.
+            if (! $product->exists || $product->isDirty(SeoCheck::FIELDS)) {
+                app(SeoCheck::class)->store($product);
             }
         });
     }

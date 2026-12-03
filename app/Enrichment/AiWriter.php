@@ -43,9 +43,11 @@ class AiWriter
           <p><a href="URL" target="_blank" rel="noopener">Meer informatie bij de fabrikant</a></p>.
           Alleen de tags h2, h3, p, ul, li, strong, a.
         - "short_description": 1 of 2 zinnen, zonder HTML.
-        - "focus_keyphrase": 2 tot 5 woorden die letterlijk in de productgegevens voorkomen (meestal merk + model of producttype).
-        - "seo_title": hoogstens 60 tekens, met de focus keyphrase.
-        - "seo_description": hoogstens 155 tekens, met de focus keyphrase.
+        - "focus_keyphrase": 2 tot 4 woorden die letterlijk in de productgegevens voorkomen (meestal merk + model
+          of producttype). Kies er een die niet in de lijst met keyphrases van andere producten staat.
+        - "seo_title": 40 tot 60 tekens, die begint met de focus keyphrase.
+        - "seo_description": 120 tot 155 tekens, met de focus keyphrase.
+        Zet de focus keyphrase letterlijk in de eerste alinea van de omschrijving, en verder hoogstens 1 of 2 keer.
         TXT;
 
     public function __construct(private readonly AiClient $ai, private readonly ManufacturerPage $pages) {}
@@ -68,6 +70,11 @@ class AiWriter
             $run->info(count($examples).' eigen SEO-voorbeelden meegegeven');
         }
 
+        if (in_array('seo', $parts, true) && ($used = $this->usedKeyphrases($product)) !== []) {
+            $input .= "\n\nFocus keyphrases van andere producten (niet opnieuw gebruiken):\n- ".implode("\n- ", $used);
+        }
+
+        $before = $product->seo_score;
         $answer = $this->ai->json($this->system(), $input);
         $run->info('Model: '.AiClient::provider().' / '.AiClient::model());
 
@@ -116,10 +123,28 @@ class AiWriter
             }
         }
 
+        $seo = app(SeoCheck::class);
+        $run->info('SEO-indicatie: '.($before ?? '—').' → '.$product->seo_score
+            .($proposals ? ', met de voorstellen '.$seo->evaluate($product, $proposals)['score'] : ''));
+
         return collect([
             $direct ? 'ingevuld: '.collect(array_keys($direct))->map(fn ($f) => ContentProposal::FIELDS[$f] ?? $f)->implode(', ') : null,
             $proposals ? 'voorstel: '.collect(array_keys($proposals))->map(fn ($f) => ContentProposal::FIELDS[$f] ?? $f)->implode(', ') : null,
         ])->filter()->implode('; ');
+    }
+
+    /** @return list<string> keyphrases of other products of the same brand (the likely duplicates) */
+    private function usedKeyphrases(Product $product): array
+    {
+        return Product::query()
+            ->whereKeyNot($product->id)
+            ->whereNotNull('focus_keyword')
+            ->when($product->brand, fn ($q) => $q->where('brand', $product->brand))
+            ->limit(40)
+            ->pluck('focus_keyword')
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

@@ -24,7 +24,7 @@ class ContentAuditTest extends TestCase
 
     private function audit(): void
     {
-        (new RunContentAudit)->handle(app(ContentAudit::class));
+        (new RunContentAudit)->handle(app(ContentAudit::class), app(\App\Enrichment\SeoCheck::class));
     }
 
     private function product(array $attributes): Product

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ContentProposals;
 
+use App\Enrichment\SeoCheck;
 use App\Filament\Resources\ContentProposals\Pages\ListContentProposals;
 use App\Filament\Resources\Products\ProductResource;
 use App\Models\ContentProposal;
@@ -59,9 +60,18 @@ class ContentProposalResource extends Resource
         };
 
         $label = e(ContentProposal::FIELDS[$proposal->field] ?? $proposal->field);
+        $seo = '';
 
-        return new HtmlString(
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">'
+        if (in_array($proposal->field, SeoCheck::FIELDS, true) && $proposal->product) {
+            $now = app(SeoCheck::class)->evaluate($proposal->product)['score'];
+            $after = app(SeoCheck::class)->evaluate($proposal->product, [$proposal->field => $proposal->proposed_value])['score'];
+            $color = fn (int $s) => ['good' => '#16a34a', 'ok' => '#d97706', 'bad' => '#dc2626'][SeoCheck::rating($s)];
+            $seo = '<div style="margin-bottom:.75rem">SEO-indicatie: <b style="color:'.$color($now).'">'.$now.'</b> → <b style="color:'.$color($after).'">'.$after.'</b>'
+                .($after > $now ? ' (beter)' : ($after < $now ? ' (slechter)' : ' (gelijk)')).'</div>';
+        }
+
+        return new HtmlString($seo
+            .'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">'
             .'<div><div style="font-weight:600;margin-bottom:.5rem">'.$label.' nu</div>'.$render($proposal->current_value).'</div>'
             .'<div><div style="font-weight:600;margin-bottom:.5rem">'.$label.' voorstel</div>'.$render($proposal->proposed_value).'</div>'
             .'</div>'

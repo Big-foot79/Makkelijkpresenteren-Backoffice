@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Pages;
 
 use App\Enrichment\ApplicationAdvisor;
+use App\Enrichment\SeoCheck;
 use App\Filament\Resources\ContentProposals\ContentProposalResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
@@ -118,6 +119,16 @@ class ViewProduct extends ViewRecord
                                 '<b>'.e($record->seo_title ?: '(geen SEO-titel)').'</b><br>'.e($record->seo_description ?: '(geen metabeschrijving)')
                                 .($record->focus_keyword ? '<br><span class="text-gray-500">Focus: '.e($record->focus_keyword).'</span>' : '')
                             )),
+                        TextEntry::make('seo_score')
+                            ->label('SEO-indicatie')
+                            ->columnSpanFull()
+                            ->state(fn (Product $record) => $record->seo_score === null ? null : new HtmlString(
+                                '<b>'.$record->seo_score.'/100 · '.SeoCheck::RATINGS[SeoCheck::rating($record->seo_score)].'</b>'
+                                .'<ul style="margin-top:.25rem">'.collect($record->seo_checks ?? [])
+                                    ->sortBy(fn ($c) => ['bad' => 0, 'ok' => 1, 'good' => 2][$c['status']])
+                                    ->map(fn ($c) => '<li><span style="color:'.['good' => '#16a34a', 'ok' => '#d97706', 'bad' => '#dc2626'][$c['status']].'">●</span> <b>'.e($c['label']).':</b> '.e($c['detail']).'</li>')
+                                    ->implode('').'</ul>'))
+                            ->placeholder('Nog niet berekend'),
                         TextEntry::make('manufacturer_url')
                             ->label('Fabrikantpagina')
                             ->url(fn (Product $record) => $record->manufacturer_url, shouldOpenInNewTab: true)
