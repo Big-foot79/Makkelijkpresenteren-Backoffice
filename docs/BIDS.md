@@ -1,0 +1,55 @@
+# Bids en de mailbox (fase 5)
+
+## Plan
+
+| Stap | Wat |
+|---|---|
+| **5a** | Mailbox: een gedeelde Microsoft 365-mailbox, elke 10 minuten gelezen. Werk → **Postvak**. Herkent bids/quotes en assortimentslijsten aan afzender en onderwerp. |
+| 5b | Bids inlezen: de Sales Quote van ALSO (en TD Synnex) uitlezen tot een bid: quotenummer, eindklant, artikel, minimumaantal, stukprijs, geldig tot, voorwaarden. |
+| 5c | Bids in de inkoop: een geldige bid telt mee in de verwachte inkoop en marge, voor die klant; hergebruik bij een volgende order. |
+| 5d | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
+| 5e | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
+| 5f | Assortimentsmails: bijlagen van fabrikanten automatisch als assortimentslijst inlezen (zie fase 4e). |
+| 5g | Offertes met extra korting via een WooCommerce-coupon voor deze klant en deze producten. |
+
+## Mailbox instellen (Microsoft 365)
+
+De backoffice leest met een eigen app-registratie, alleen de ene mailbox en alleen lezen. Hij
+verandert niets in de mailbox: berichten blijven ongelezen en op hun plek.
+
+1. **Gedeelde mailbox.** Exchange-beheercentrum → Postvakken → Gedeeld postvak toevoegen, bijvoorbeeld
+   `bids@pro-vision.nl`. Een gedeelde mailbox heeft geen licentie nodig. Laat leveranciers
+   bidmails hierheen sturen, of stuur ze door met een regel in je eigen mailbox.
+2. **App-registratie.** Entra-beheercentrum → App-registraties → Nieuwe registratie,
+   "Makkelijkpresenteren Backoffice", alleen deze organisatie, geen omleidings-URI.
+   - **Geen** API-machtiging Mail.Read in Entra toevoegen: die geldt voor álle mailboxen. De
+     toegang komt in stap 4, beperkt tot één mailbox.
+   - Certificaten en geheimen → Nieuw clientgeheim (24 maanden). Kopieer de **waarde**.
+   - Noteer de toepassings-id (client) en de directory-id (tenant), plus onder Bedrijfstoepassingen
+     de **object-id** van deze app.
+3. **Backoffice.** Systeem → Instellingen → Mailbox (Microsoft 365): mailbox, tenant, client en
+   geheim invullen, opslaan.
+4. **Toegang tot alleen deze mailbox** (Exchange Online PowerShell, als beheerder):
+
+   ```powershell
+   Connect-ExchangeOnline
+   New-ServicePrincipal -AppId <toepassings-id> -ObjectId <object-id bedrijfstoepassing> -DisplayName "Makkelijkpresenteren Backoffice"
+   New-ManagementScope -Name "Backoffice mailbox" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'bids@pro-vision.nl'"
+   New-ManagementRoleAssignment -App <toepassings-id> -Role "Application Mail.Read" -CustomResourceScope "Backoffice mailbox"
+   # Controle: InScope moet True zijn voor de bidmailbox en False voor een andere.
+   Test-ServicePrincipalAuthorization -Identity <toepassings-id> -Resource bids@pro-vision.nl
+   ```
+
+   Het kan tot een uur duren voor de rechten werken.
+5. **Testen.** Werk → Postvak → **Verbinding testen**, daarna **Nu ophalen**. De eerste keer haalt
+   de backoffice de berichten van de afgelopen 14 dagen op.
+
+Het clientgeheim staat versleuteld in de backoffice en verloopt na de gekozen termijn. Maak dan een
+nieuw geheim en vul het opnieuw in; de foutmelding (401) zegt dat ook.
+
+## Postvak
+
+Werk → Postvak toont alle berichten met hun soort: **Bid / quote**, **Assortimentslijst** of
+**Overig**. Bijlagen worden opgeslagen in de backoffice (niet in de mailbox) en zijn alleen voor
+beheerders te downloaden, altijd als download en nooit geopend in de browser. Bijlagen boven 25 MB
+worden genoemd, maar niet opgeslagen. Wat niet relevant is, kun je **negeren**.

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\InboundAttachmentController;
 use App\Http\Controllers\SupplierFileController;
 use App\Http\Controllers\WooWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -16,3 +17,9 @@ Route::post('/webhooks/woocommerce', WooWebhookController::class)
 Route::get('/admin/leveranciers/{supplier}/bestand', SupplierFileController::class)
     ->middleware(['auth'])
     ->name('suppliers.file');
+
+// An attachment of a message in the backoffice mailbox (Werk -> Postvak). Administrators only.
+Route::get('/admin/postvak/{mail}/bijlage/{index}', InboundAttachmentController::class)
+    ->middleware(['auth'])
+    ->whereNumber('index')
+    ->name('inbox.attachment');

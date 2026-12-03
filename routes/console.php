@@ -1,6 +1,8 @@
 <?php
 
+use App\Inbox\GraphMailbox;
 use App\Jobs\CheckLifecycle;
+use App\Jobs\FetchMailbox;
 use App\Jobs\ImportSupplierFeed;
 use App\Jobs\RefreshShopProducts;
 use App\Jobs\RunContentAudit;
@@ -82,3 +84,9 @@ Schedule::job(new CheckLifecycle)
     ->dailyAt('04:00')
     ->timezone('Europe/Amsterdam')
     ->name('lifecycle check');
+
+// Phase 5: the backoffice mailbox (Microsoft 365), every 10 minutes once it is set up.
+Schedule::job(new FetchMailbox)
+    ->everyTenMinutes()
+    ->name('mailbox fetch')
+    ->when(fn () => rescue(fn () => GraphMailbox::configured(), false, false));

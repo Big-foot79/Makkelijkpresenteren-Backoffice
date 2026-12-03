@@ -48,6 +48,10 @@ class Settings extends Page
         'seo_restore.url' => false,
         'seo_restore.key' => true,
         'seo_restore.secret' => true,
+        'mail.tenant_id' => false,
+        'mail.client_id' => false,
+        'mail.client_secret' => true,
+        'mail.mailbox' => false,
     ];
 
     public ?array $data = [];
@@ -138,6 +142,17 @@ class Settings extends Page
                             ->label('Eigen SEO als voorbeeld meegeven')
                             ->helperText('De AI krijgt tot 5 SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven (hersteld uit de oude site), eerst van hetzelfde merk of dezelfde categorie.')
                             ->columnSpanFull(),
+                    ]),
+                Section::make('Mailbox (Microsoft 365)')
+                    ->description('Een gedeelde mailbox waarin bids, quotes en assortimentslijsten binnenkomen. Alleen lezen. Instellen: zie docs/BIDS.md (app-registratie, in Exchange alleen leesrecht op deze ene mailbox). Testen en ophalen onder Werk → Postvak.')
+                    ->columns(2)
+                    ->collapsible()
+                    ->schema([
+                        TextInput::make('mail.mailbox')->label('Mailbox')->email()->placeholder('bids@pro-vision.nl'),
+                        TextInput::make('mail.tenant_id')->label('Directory-id (tenant)')->placeholder('xxxxxxxx-xxxx-…'),
+                        TextInput::make('mail.client_id')->label('Toepassings-id (client)')->placeholder('xxxxxxxx-xxxx-…'),
+                        TextInput::make('mail.client_secret')->label('Clientgeheim')->password()->revealable()
+                            ->placeholder(fn () => Setting::isSet('mail.client_secret') ? 'Ingesteld (leeg laten om te houden)' : 'De waarde, niet het geheim-id'),
                     ]),
                 Section::make('SEO herstellen (oude site)')
                     ->description('Alleen-lezen. Op de oude site: de plugin "Makkelijkpresenteren Backoffice Bridge" installeren en onder WooCommerce → Instellingen → Geavanceerd → REST API een sleutel met rechten "Lezen" aanmaken.')
