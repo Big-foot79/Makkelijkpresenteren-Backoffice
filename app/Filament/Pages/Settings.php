@@ -53,6 +53,7 @@ class Settings extends Page
         'mail.client_secret' => true,
         'mail.mailbox' => false,
         'bid.signature' => false,
+        'quote.min_margin' => false,
     ];
 
     public ?array $data = [];
@@ -143,6 +144,12 @@ class Settings extends Page
                             ->label('Eigen SEO als voorbeeld meegeven')
                             ->helperText('De AI krijgt tot 5 SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven (hersteld uit de oude site), eerst van hetzelfde merk of dezelfde categorie.')
                             ->columnSpanFull(),
+                    ]),
+                Section::make('Offertes')
+                    ->collapsible()
+                    ->schema([
+                        TextInput::make('quote.min_margin')->label('Minimummarge')->numeric()->suffix('%')->minValue(0)->maxValue(80)
+                            ->helperText('Bij een offerteregel met minder marge (op de bid of de verwachte inkoop) kleurt de marge rood. Het blokkeert niets.'),
                     ]),
                 Section::make('Mailbox (Microsoft 365)')
                     ->description('Een gedeelde mailbox waarin bids, quotes en assortimentslijsten binnenkomen. Alleen lezen. Instellen: zie docs/BIDS.md (app-registratie, in Exchange alleen leesrecht op deze ene mailbox). Testen en ophalen onder Werk → Postvak.')

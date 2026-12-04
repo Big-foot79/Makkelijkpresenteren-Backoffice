@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Makkelijkpresenteren Backoffice Bridge
  * Description: Opens the Yoast SEO fields of products to the backoffice (WooCommerce REST API field "mp_seo") and shows the backoffice's availability on the product page.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -37,6 +37,11 @@
  * advice written by a person, not by AI. Under WooCommerce > Settings > Products > Inventory,
  * "Ons advies tonen" places it under the product summary or as a product tab; or use the shortcode
  * [mp_advies]. Markup: section.mp-advice > h2.mp-advice__heading, div.mp-advice__body, p.mp-advice__author.
+ *
+ * Offertes (1.5.0): the backoffice puts a quote in the shop as one coupon (meta _mp_quote_token and _mp_quote).
+ * The customer opens /?mp_offerte=<token>, sees the quote and "Offerte accepteren" fills the cart and applies
+ * the coupon. When the backoffice sets _mp_quote_send, the quote mail goes out with WooCommerce's own mailer.
+ * Markup: div.mp-quote, table.mp-quote__lines, form.mp-quote__accept.
  */
 defined('ABSPATH') || exit;
 
@@ -59,6 +64,10 @@ final class MP_Backoffice_Bridge
     {
         add_action('rest_api_init', [self::class, 'register_fields']);
         add_action('template_redirect', [self::class, 'redirect_archived']);
+
+        // Offertes.
+        add_action('template_redirect', [self::class, 'quote_page'], 5);
+        add_action('woocommerce_rest_insert_shop_coupon_object', [self::class, 'quote_mail'], 10, 1);
 
         // Availability on the product page.
         add_filter('woocommerce_inventory_settings', [self::class, 'settings']);
@@ -350,6 +359,164 @@ final class MP_Backoffice_Bridge
             is_array($object) => (int) ($object['id'] ?? 0),
             default => 0,
         };
+    }
+
+    /** The coupon of a quote, by the secret token in the link. */
+    private static function quote_coupon(string $token): ?WC_Coupon
+    {
+        if (! preg_match('/^[a-f0-9]{32}$/', $token)) {
+            return null;
+        }
+
+        $ids = get_posts([
+            'post_type' => 'shop_coupon',
+            'post_status' => 'publish',
+            'numberposts' => 1,
+            'fields' => 'ids',
+            'meta_key' => '_mp_quote_token',
+            'meta_value' => $token,
+        ]);
+
+        return $ids ? new WC_Coupon($ids[0]) : null;
+    }
+
+    private static function quote_data(WC_Coupon $coupon): array
+    {
+        $data = json_decode((string) $coupon->get_meta('_mp_quote'), true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    private static function quote_valid(WC_Coupon $coupon, array $quote): bool
+    {
+        $expires = $coupon->get_date_expires();
+
+        return ! in_array($quote['status'] ?? '', ['cancelled', 'ordered', 'expired'], true)
+            && (! $expires || $expires->getTimestamp() >= time())
+            && $coupon->get_usage_count() < max(1, (int) $coupon->get_usage_limit());
+    }
+
+    private static function money(float $amount): string
+    {
+        return wp_strip_all_tags(wc_price($amount));
+    }
+
+    /** The quote as HTML: lines, totals, validity. Used on the page and in the mail. */
+    private static function quote_table(array $quote): string
+    {
+        $rows = '';
+
+        foreach ($quote['lines'] ?? [] as $line) {
+            $rows .= '<tr>'
+                .'<td>'.esc_html($line['name'] ?? '').(! empty($line['sku']) ? '<br><small>'.esc_html($line['sku']).'</small>' : '').'</td>'
+                .'<td style="text-align:right">'.(int) ($line['quantity'] ?? 0).'</td>'
+                .'<td style="text-align:right">'.esc_html(self::money((float) ($line['quote_price'] ?? 0))).'</td>'
+                .'<td style="text-align:right">'.esc_html(self::money((float) ($line['quote_price'] ?? 0) * (int) ($line['quantity'] ?? 0))).'</td>'
+                .'</tr>';
+        }
+
+        return '<table class="mp-quote__lines" style="width:100%;border-collapse:collapse" cellpadding="6">'
+            .'<thead><tr><th style="text-align:left">Product</th><th style="text-align:right">Aantal</th><th style="text-align:right">Prijs p.st.</th><th style="text-align:right">Totaal</th></tr></thead>'
+            .'<tbody>'.$rows.'</tbody>'
+            .'<tfoot><tr><th colspan="3" style="text-align:right">Totaal excl. btw</th><th style="text-align:right">'.esc_html(self::money((float) ($quote['quote_total'] ?? 0))).'</th></tr></tfoot>'
+            .'</table>'
+            .'<p><small>Geldig tot '.esc_html(date_i18n('j F Y', strtotime((string) ($quote['valid_until'] ?? 'now')))).'. Prijzen exclusief btw en verzendkosten.</small></p>';
+    }
+
+    /** /?mp_offerte=<token>: show the quote; POST "accepteren" fills the cart and applies the coupon. */
+    public static function quote_page(): void
+    {
+        if (! isset($_GET['mp_offerte']) || ! function_exists('WC')) {
+            return;
+        }
+
+        $token = sanitize_text_field(wp_unslash($_GET['mp_offerte']));
+        $coupon = self::quote_coupon($token);
+        $quote = $coupon ? self::quote_data($coupon) : [];
+
+        if (! $coupon || ! $quote) {
+            status_header(404);
+            nocache_headers();
+            self::quote_render('<p>Deze offerte bestaat niet (meer). Neem gerust contact met ons op.</p>');
+        }
+
+        $valid = self::quote_valid($coupon, $quote);
+
+        if ($valid && isset($_POST['mp_quote_accept']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'] ?? '')), 'mp_quote_accept_'.$token)) {
+            WC()->cart->empty_cart();
+
+            foreach ($quote['lines'] ?? [] as $line) {
+                WC()->cart->add_to_cart((int) $line['product_id'], max(1, (int) $line['quantity']));
+            }
+
+            WC()->cart->apply_coupon($coupon->get_code());
+            wc_add_notice('De producten uit offerte '.($quote['number'] ?? '').' staan in je winkelwagen, met de offertekorting. Gebruik bij het afrekenen het e-mailadres waarop je de offerte ontving.', 'success');
+            wp_safe_redirect(wc_get_cart_url());
+            exit;
+        }
+
+        $html = '<div class="mp-quote">'
+            .'<h1>Offerte '.esc_html($quote['number'] ?? '').'</h1>'
+            .(! empty($quote['company']) ? '<p>Voor '.esc_html($quote['company']).(! empty($quote['contact_name']) ? ', t.a.v. '.esc_html($quote['contact_name']) : '').'</p>' : '')
+            .(! empty($quote['message']) ? '<div class="mp-quote__message">'.wpautop(esc_html($quote['message'])).'</div>' : '')
+            .self::quote_table($quote);
+
+        $html .= $valid
+            ? '<form method="post" class="mp-quote__accept">'.wp_nonce_field('mp_quote_accept_'.$token, '_wpnonce', true, false)
+                .'<button type="submit" name="mp_quote_accept" value="1" class="button alt">Offerte accepteren</button>'
+                .'<p><small>De producten komen in je winkelwagen met de offertekorting. Daarna reken je af zoals altijd.</small></p></form>'
+            : '<p class="mp-quote__expired"><strong>Deze offerte is niet meer geldig.</strong> Neem contact met ons op voor een nieuwe offerte.</p>';
+
+        nocache_headers();
+        self::quote_render($html.'</div>');
+    }
+
+    private static function quote_render(string $html): void
+    {
+        // The page is personal: never in search engines.
+        add_filter('wp_robots', fn ($robots) => ['noindex' => true, 'nofollow' => true] + $robots);
+        add_filter('pre_get_document_title', fn () => 'Offerte');
+
+        get_header();
+        echo '<main class="site-main"><div class="woocommerce" style="max-width:960px;margin:2rem auto;padding:0 1rem">'.$html.'</div></main>';
+        get_footer();
+        exit;
+    }
+
+    /** After the backoffice saved the coupon over the REST API: send the quote mail when it asked for one. */
+    public static function quote_mail($coupon): void
+    {
+        if (! $coupon instanceof WC_Coupon) {
+            return;
+        }
+
+        $send = (string) $coupon->get_meta('_mp_quote_send');
+
+        if ($send === '' || $send === (string) $coupon->get_meta('_mp_quote_sent')) {
+            return;
+        }
+
+        $quote = self::quote_data($coupon);
+        $to = $coupon->get_email_restrictions()[0] ?? '';
+        $token = (string) $coupon->get_meta('_mp_quote_token');
+
+        if (! $quote || ! is_email($to) || $token === '') {
+            return;
+        }
+
+        $url = add_query_arg('mp_offerte', $token, home_url('/'));
+        $mailer = WC()->mailer();
+        $heading = 'Offerte '.($quote['number'] ?? '');
+        $body = '<p>Beste '.esc_html($quote['contact_name'] ?? ($quote['company'] ?? '')).',</p>'
+            .(! empty($quote['message']) ? wpautop(esc_html($quote['message'])) : '<p>Hierbij ontvang je onze offerte.</p>')
+            .self::quote_table($quote)
+            .'<p><a href="'.esc_url($url).'" style="display:inline-block;padding:10px 18px;background:#333;color:#fff;text-decoration:none;border-radius:4px">Offerte bekijken en accepteren</a></p>'
+            .'<p>Met de knop komen de producten in je winkelwagen, met de offertekorting. Afrekenen gaat zoals altijd, met dit e-mailadres.</p>';
+
+        $mailer->send($to, $heading.' van '.wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES), $mailer->wrap_message($heading, $body), ['Content-Type: text/html; charset=UTF-8']);
+
+        $coupon->update_meta_data('_mp_quote_sent', $send);
+        $coupon->save_meta_data();
     }
 }
 

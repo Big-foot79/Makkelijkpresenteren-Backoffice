@@ -10,7 +10,7 @@
 | **5d** ✓ | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
 | **5e** ✓ | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
 | 5f | Assortimentsmails: bijlagen van fabrikanten automatisch als assortimentslijst inlezen (zie fase 4e). |
-| 5g | Offertes met extra korting via een WooCommerce-coupon voor deze klant en deze producten. |
+| **5g** ✓ | Offertes met extra korting via een WooCommerce-coupon voor deze klant en deze producten. |
 
 ## Mailbox instellen (Microsoft 365)
 
@@ -144,3 +144,31 @@ daarop aangepast.
 
 Ontbreekt de distributieprijs (het artikel stond niet in de lijst van die leverancier), dan vul je die
 in bij de bid; het overzicht waarschuwt ervoor.
+
+## Offertes (5g)
+
+Offertes worden in de backoffice gemaakt (besluit van 4 december 2026), onder Webshop → **Offertes**. Voor
+offertes slaat de backoffice de contactnaam en het e-mailadres op; elders nog steeds niet.
+
+- **Maken.** Bedrijf, contactpersoon, e-mail, geldig tot (standaard 14 dagen) en een bericht. Per product het
+  aantal en de offerteprijs, exclusief btw zoals in de shop. Onder elke regel staan de shopprijs, de inkoop
+  (een geldige bid voor deze klant, anders de verwachte inkoop) en de marge. Onder de minimummarge
+  (Instellingen → Offertes, standaard 10%) kleurt die rood; het blokkeert niets.
+- **Versturen.** De backoffice maakt in WooCommerce één coupon aan:
+  - korting = shopprijs min offerteprijs, voor alle regels samen;
+  - alleen voor deze producten en dit e-mailadres;
+  - één keer te gebruiken, alleen met (ongeveer) alles uit de offerte in de winkelwagen;
+  - verloopt op de geldigheidsdatum.
+
+  De klant krijgt de offertemail **van de webshop zelf** (mailer van WooCommerce, via de brug-plugin 1.5.0),
+  met een link naar de offertepagina in de shop.
+- **Accepteren.** Op de offertepagina zet **Offerte accepteren** de producten in de winkelwagen, met de coupon.
+  De klant rekent af zoals altijd. De bestelling komt binnen als elke andere; iiyama-regels krijgen dus ook
+  een bidaanvraag. De offerte gaat naar **Besteld**, met het ordernummer.
+- **Wijzigen.** Producten toevoegen of weghalen kan altijd. **Bijwerken in de shop** past de coupon en de
+  pagina aan; de link blijft gelijk. **Opnieuw versturen** stuurt de mail nog een keer.
+- **Intrekken.** De coupon verloopt en de pagina zegt dat de offerte niet meer geldt. Er wordt niets verwijderd.
+- **Verlopen.** Elke nacht gaan offertes na hun datum naar "Verlopen".
+
+Er gaat niets naar de shop zolang "Schrijven naar de webshop" uit staat. De offertepagina staat nooit in
+zoekmachines (noindex). Wie de link heeft, ziet de offerte; de korting werkt alleen met het e-mailadres van de klant.

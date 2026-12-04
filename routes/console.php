@@ -8,6 +8,7 @@ use App\Jobs\RefreshShopProducts;
 use App\Jobs\RunContentAudit;
 use App\Jobs\SmartEnrich;
 use App\Models\Bid;
+use App\Models\Quote;
 use App\Models\ShopConnection;
 use App\Models\Supplier;
 use Carbon\Carbon;
@@ -93,7 +94,10 @@ Schedule::job(new FetchMailbox)
     ->when(fn () => rescue(fn () => GraphMailbox::configured(), false, false));
 
 // Bids past their date become "Verlopen".
-Schedule::call(fn () => Bid::expireOld())
+Schedule::call(function () {
+    Bid::expireOld();
+    Quote::expireOld();
+})
     ->dailyAt('00:10')
     ->timezone('Europe/Amsterdam')
-    ->name('bids expire');
+    ->name('bids and quotes expire');

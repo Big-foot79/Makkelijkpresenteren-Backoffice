@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Quote;
 use App\Models\WooOrder;
 use App\Models\WooProduct;
 use App\Pricing\BidMatcher;
@@ -111,6 +112,13 @@ class ProcessWooWebhook implements ShouldQueue
         // A valid project bid for this customer and product: a task, so it is used (5c).
         if ($order->wasRecentlyCreated) {
             app(BidMatcher::class)->forOrder($order);
+        }
+
+        // An order with the coupon of a quote: that quote is ordered (5g).
+        $codes = collect($o['coupon_lines'] ?? [])->pluck('code')->filter()->map(fn ($c) => mb_strtolower($c))->all();
+        if ($codes !== [] && ! in_array($order->status, BidRequester::STOPPED, true)) {
+            Quote::query()->whereIn('coupon_code', $codes)->whereIn('status', ['draft', 'sent', 'expired'])
+                ->update(['status' => 'ordered', 'woo_order_number' => $order->number, 'updated_at' => now()]);
         }
 
         // A brand that works with bids: a prepared bid request once the order goes ahead, or lapses (5d).

@@ -1,6 +1,6 @@
 === Makkelijkpresenteren Backoffice Bridge ===
 Requires Plugins: woocommerce
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 
 1. Opent de Yoast SEO-velden van producten voor de backoffice via de WooCommerce REST API (veld "mp_seo").
 2. Toont de beschikbaarheid uit de backoffice op de productpagina, onder de prijs.
@@ -21,3 +21,7 @@ Aanzetten: WooCommerce > Instellingen > Producten > Voorraad > "Ons advies tonen
 productsamenvatting of als tabblad. Of de shortcode [mp_advies] in het productsjabloon.
 Opmaak voor de websitebouwer: section.mp-advice, h2.mp-advice__heading, div.mp-advice__body,
 p.mp-advice__author.
+
+5. Offertes (1.5.0): de offertepagina /?mp_offerte=<code> met de knop "Offerte accepteren" (vult de
+winkelwagen en past de offertecoupon toe), en de offertemail via de mailer van WooCommerce. Niets in te
+stellen. Opmaak: div.mp-quote, table.mp-quote__lines, form.mp-quote__accept.
