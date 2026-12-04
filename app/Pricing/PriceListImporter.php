@@ -17,17 +17,53 @@ class PriceListImporter
     /** Header words that point to a field; the first match wins. */
     private const GUESSES = [
         'ean' => ['ean', 'gtin', 'barcode', 'upc'],
-        'mpn' => ['mpn', 'mfpn', 'mfr part', 'manufacturer part', 'fabrikantnummer', 'part number', 'partnumber', 'part no', 'artikelnummer', 'artikelnr', 'art.nr', 'model', 'product code', 'productcode', 'sku'],
+        'mpn' => ['model suffix', 'mpn', 'mfpn', 'mfr part', 'manufacturer part', 'fabrikantnummer', 'part number', 'partnumber', 'part no', 'artikelnummer', 'artikelnr', 'art.nr', 'model', 'product code', 'productcode', 'sku', 'type'],
         'brand' => ['merk', 'brand', 'fabrikant', 'manufacturer', 'vendor'],
         'description' => ['omschrijving', 'description', 'productnaam', 'product name', 'naam', 'name'],
-        'msrp' => ['adviesprijs', 'advies', 'msrp', 'rrp', 'srp', 'catalogus', 'list price', 'listprice', 'retail', 'consumentenprijs', 'bruto'],
-        'purchase_price' => ['bid', 'netto', 'net price', 'nettoprijs', 'inkoop', 'dealer', 'special', 'project', 'reseller', 'price', 'prijs'],
+        'msrp' => ['adviesprijs', 'advies', 'msrp', 'rrp', 'srp', 'catalogus', 'list price', 'listprice', 'retail', 'consumentenprijs', 'bruto', 'end user'],
+        // "Managed Acount" (LG, sic) is the purchase price of a managed account.
+        'purchase_price' => ['managed ac', 'bid', 'netto', 'net price', 'nettoprijs', 'inkoop', 'dealer', 'special', 'project', 'reseller', 'price', 'prijs'],
+        'note' => ['news', 'remark', 'opmerking', 'notes', 'status', 'eol'],
     ];
 
     /** @return list<string> */
     public static function headers(PriceList $list): array
     {
-        return Spreadsheet::row(self::path($list), $list->sheet, $list->header_row);
+        return self::mergedHeaders(self::path($list), $list->sheet, $list->header_row);
+    }
+
+    /**
+     * The header names of a row, completed with the row above when that one also looks like a header (at
+     * least two filled cells, and not just a title). LG puts "Managed Acount / excl. VAT" above "MSRP".
+     *
+     * @return list<string>
+     */
+    public static function mergedHeaders(string $path, int $sheet, int $row): array
+    {
+        $above = [];
+        $cells = [];
+
+        foreach (Spreadsheet::rows($path, $sheet) as $number => $values) {
+            if ($number === $row - 1) {
+                $above = $values;
+            } elseif ($number === $row) {
+                $cells = $values;
+                break;
+            }
+        }
+
+        if (count(array_filter($above, fn ($v) => trim($v) !== '')) < 2) {
+            return $cells;
+        }
+
+        $merged = [];
+        foreach (range(0, max(count($cells), count($above)) - 1) as $i) {
+            $top = trim($above[$i] ?? '');
+            $own = trim($cells[$i] ?? '');
+            $merged[] = $own === '' ? $top : ($top === '' || mb_strtolower($top) === mb_strtolower($own) ? $own : $top.' '.$own);
+        }
+
+        return $merged;
     }
 
     /**
@@ -36,10 +72,21 @@ class PriceListImporter
      */
     public static function detectHeaderRow(PriceList $list): int
     {
-        $best = [1, 0];
+        return self::detectHeaderRowIn(self::path($list), $list->sheet);
+    }
 
-        foreach (Spreadsheet::rows(self::path($list), $list->sheet) as $number => $cells) {
+    public static function detectHeaderRowIn(string $path, int $sheet): int
+    {
+        $best = [1, 0];
+        $previous = [];
+
+        foreach (Spreadsheet::rows($path, $sheet) as $number => $cells) {
             $score = count(self::guess($cells));
+
+            // A header over two rows scores with the row above it.
+            if (count(array_filter($previous, fn ($v) => trim($v) !== '')) >= 2) {
+                $score = max($score, count(self::guess(array_map(fn ($own, $top) => trim((string) $own) !== '' ? $own : (string) $top, array_pad($cells, count($previous), ''), array_pad($previous, count($cells), '')))));
+            }
 
             if ($score > $best[1]) {
                 $best = [$number, $score];
@@ -48,6 +95,8 @@ class PriceListImporter
             if ($number >= 25) {
                 break;
             }
+
+            $previous = $cells;
         }
 
         return $best[0];
@@ -93,33 +142,73 @@ class PriceListImporter
             throw new RuntimeException('Kies een kolom voor adviesprijs of inkoop-/bidprijs.');
         }
 
+        $path = self::path($list);
+        $sheets = [$list->sheet => [$list->header_row, $columns]];
+
+        // Every other sheet with an EAN column and a price, with its own header row (LG: Signage and Hotel TV).
+        if ($list->all_sheets) {
+            foreach (array_keys(Spreadsheet::sheets($path)) as $index) {
+                if ($index === $list->sheet) {
+                    continue;
+                }
+
+                $header = self::detectHeaderRowIn($path, $index);
+                $guess = self::guess(self::mergedHeaders($path, $index, $header));
+
+                if (isset($guess['ean']) && (isset($guess['msrp']) || isset($guess['purchase_price']))) {
+                    $sheets[$index] = [$header, $guess];
+                } else {
+                    $run->info('Tabblad '.(Spreadsheet::sheets($path)[$index] ?? $index + 1).' overgeslagen: geen EAN- of prijskolom');
+                }
+            }
+        }
+
         $rows = [];
         $skipped = 0;
 
-        foreach (Spreadsheet::rows(self::path($list), $list->sheet) as $number => $cells) {
-            if ($number <= $list->header_row) {
-                continue;
+        $sheetNames = Spreadsheet::sheets($path);
+
+        foreach ($sheets as $sheet => [$headerRow, $sheetColumns]) {
+            $headerEan = isset($sheetColumns['ean']) ? mb_strtolower(trim(self::mergedHeaders($path, $sheet, $headerRow)[$sheetColumns['ean']] ?? '')) : null;
+            // Until a product group heading comes along, the sheet is the group (when there are several).
+            $category = count($sheets) > 1 ? Parse::text($sheetNames[$sheet] ?? null, 150) : null;
+
+            foreach (Spreadsheet::rows($path, $sheet) as $number => $cells) {
+                if ($number <= $headerRow) {
+                    continue;
+                }
+
+                $get = fn (string $field) => isset($sheetColumns[$field]) ? ($cells[(int) $sheetColumns[$field]] ?? null) : null;
+
+                // A product group with the header repeated ("Commercial Lite- 4K Display ... EAN Code").
+                $eanCell = mb_strtolower(trim((string) $get('ean')));
+                if ($eanCell !== '' && $headerEan && str_contains($headerEan, $eanCell)) {
+                    $category = Parse::text(collect($cells)->first(fn ($c) => trim($c) !== '' && mb_strtolower(trim($c)) !== $eanCell), 150);
+
+                    continue;
+                }
+
+                $row = [
+                    'ean' => Parse::ean($get('ean')),
+                    'mpn' => Parse::text($get('mpn'), 100),
+                    'brand' => Brands::canonical(Parse::text($get('brand'), 100)),
+                    'description' => Parse::description($get('description'), 255),
+                    'category' => $category,
+                    'note' => Parse::text($get('note'), 255),
+                    'msrp' => Parse::decimal($get('msrp')),
+                    'purchase_price' => Parse::decimal($get('purchase_price')),
+                ];
+
+                if (($row['ean'] === null && $row['mpn'] === null) || ($row['msrp'] === null && $row['purchase_price'] === null)) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $row['description'] ??= Parse::description(trim(($category ? $category.' – ' : '').$row['mpn']), 255);
+                $row['ean_source'] = $row['ean'] ? 'list' : null;
+                $rows[] = $row;
             }
-
-            $get = fn (string $field) => isset($columns[$field]) ? ($cells[(int) $columns[$field]] ?? null) : null;
-
-            $row = [
-                'ean' => Parse::ean($get('ean')),
-                'mpn' => Parse::text($get('mpn'), 100),
-                'brand' => Brands::canonical(Parse::text($get('brand'), 100)),
-                'description' => Parse::description($get('description'), 255),
-                'msrp' => Parse::decimal($get('msrp')),
-                'purchase_price' => Parse::decimal($get('purchase_price')),
-            ];
-
-            if (($row['ean'] === null && $row['mpn'] === null) || ($row['msrp'] === null && $row['purchase_price'] === null)) {
-                $skipped++;
-
-                continue;
-            }
-
-            $row['ean_source'] = $row['ean'] ? 'list' : null;
-            $rows[] = $row;
         }
 
         if ($rows === []) {
@@ -145,11 +234,25 @@ class PriceListImporter
             ]);
         });
 
-        $run->info(count($rows)." regels ingelezen, {$skipped} overgeslagen (geen nummer of prijs)");
+        $run->info(count($rows).' regels ingelezen uit '.count($sheets)." tabblad(en), {$skipped} overgeslagen (geen nummer of prijs)");
         $run->info("{$byMpn} EAN's gevonden via artikelnummer of model (bij de leveranciers of in de webshop)");
 
         if ($withoutEan) {
             $run->warning("{$withoutEan} regels zonder EAN: die tellen pas mee als een leverancier het artikelnummer met EAN voert");
+        }
+
+        // A newer list of the same manufacturer replaces the older one: its prices no longer count.
+        if ($list->is_range && $list->brand) {
+            $older = PriceList::query()->whereKeyNot($list->id)->where('is_range', true)->where('brand', $list->brand)
+                ->where('status', 'imported')
+                ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', today()))
+                ->where(fn ($q) => $q->whereNull('valid_from')->orWhere('valid_from', '<=', $list->valid_from ?? today()))
+                ->get();
+
+            foreach ($older as $old) {
+                $old->update(['valid_until' => ($list->valid_from ?? today())->copy()->subDay()]);
+                $run->info("Oudere lijst {$old->name} geldt niet meer (vervangen door deze)");
+            }
         }
 
         return sprintf('%d regels ingelezen, waarvan %d zonder EAN', count($rows), $withoutEan);

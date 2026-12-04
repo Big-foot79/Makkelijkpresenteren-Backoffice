@@ -29,6 +29,7 @@ class PriceList extends Model
         'description' => 'Omschrijving',
         'msrp' => 'Adviesprijs',
         'purchase_price' => 'Inkoop- of bidprijs',
+        'note' => 'Opmerking (bijv. EOL)',
     ];
 
     public const STATUSES = [

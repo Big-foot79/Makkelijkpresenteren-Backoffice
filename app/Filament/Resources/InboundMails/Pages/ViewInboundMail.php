@@ -11,6 +11,6 @@ class ViewInboundMail extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        return [InboundMailResource::readBidAction()];
+        return [InboundMailResource::readBidAction(), InboundMailResource::readRangeAction()];
     }
 }

@@ -9,7 +9,7 @@
 | **5c** ✓ | Bids in de inkoop: een geldige bid telt mee in de verwachte inkoop en marge, voor die klant; hergebruik bij een volgende order. |
 | **5d** ✓ | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
 | **5e** ✓ | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
-| 5f | Assortimentsmails: bijlagen van fabrikanten automatisch als assortimentslijst inlezen (zie fase 4e). |
+| **5f** ✓ | Assortimentsmails: bijlagen van fabrikanten automatisch als assortimentslijst inlezen (zie fase 4e). |
 | **5g** ✓ | Offertes met extra korting via een WooCommerce-coupon voor deze klant en deze producten. |
 
 ## Mailbox instellen (Microsoft 365)
@@ -172,3 +172,28 @@ offertes slaat de backoffice de contactnaam en het e-mailadres op; elders nog st
 
 Er gaat niets naar de shop zolang "Schrijven naar de webshop" uit staat. De offertepagina staat nooit in
 zoekmachines (noindex). Wie de link heeft, ziet de offerte; de korting werkt alleen met het e-mailadres van de klant.
+
+## Assortimentslijsten uit de mail (5f)
+
+Een mail in de mailbox met een prijslijst als bijlage (.xlsx, .ods of .csv met "prijslijst", "pricelist",
+"assortiment" of "range" in de naam of het onderwerp) wordt vanzelf een **assortimentslijst**, ook als je hem
+doorstuurt. Het merk komt uit de bestandsnaam of het onderwerp, als heel woord: "Pricelist_LG_Business_…" is LG.
+
+- **Inlezen.** Alle tabbladen met een EAN- en prijskolom, elk met hun eigen kopregel. Bij LG zijn dat Signage
+  en HTV; de led-tabbladen zonder EAN worden overgeslagen. Een kop over twee regels wordt samengevoegd.
+  "Managed Acount" is de inkoopprijs, "MSRP" en "End User" zijn de adviesprijs. Per regel worden de
+  productgroep (de tussenkopjes, zoals "Basic 4K Displays") en de opmerking (LG: "News") bewaard.
+- **De nieuwe lijst vervangt de oude.** De vorige assortimentslijst van hetzelfde merk geldt tot de dag voor
+  de nieuwe; alleen de nieuwste prijzen tellen mee in de verwachte inkoop.
+- **Een taak** zegt wat het betekent: "Nieuwe assortimentslijst LG: 3 niet meer op de lijst, 2 EOL, 5 nieuw".
+  Op de prijslijst staan de knoppen:
+  - **Niet meer op de lijst**: voorstellen om uit te faseren.
+  - **EOL volgens de fabrikant**: producten in de shop die de fabrikant als EOL markeert ("EOL `26 Jan"),
+    voorstellen om uit te faseren. Uitgefaseerd blijft een product bestelbaar zolang er voorraad is.
+  - **Nieuw op de lijst**: concepten maken, gevuld met Icecat.
+- **Met de hand.** Postvak → **Als assortimentslijst inlezen**, of een lijst uploaden onder Prijslijsten met
+  "Alle tabbladen inlezen" aan.
+- **Niet gelukt?** Een oud .xls-bestand of een onbekend merk: de notitie bij het bericht zegt wat er moet
+  gebeuren. Herkent de import de kolommen niet, dan staat de lijst klaar om ze te kiezen.
+
+iiyama stuurt het assortiment per mail; dat volgt zodra er een voorbeeld is.

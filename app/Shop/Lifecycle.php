@@ -214,7 +214,33 @@ class Lifecycle
         $knownSkus = Product::query()->whereNotNull('sku')->pluck('sku')->map(fn ($s) => mb_strtolower($s))->flip();
         $new = $items->filter(fn ($i) => $i->ean && ! isset($known[$i->ean]) && ! ($i->mpn && isset($knownSkus[mb_strtolower($i->mpn)])));
 
-        return ['missing' => $missing->values(), 'new' => $new->values()];
+        // On the list, but marked end of life by the manufacturer ("EOL", "EOL `26 Jan").
+        $eolItems = $items->filter(fn ($i) => $i->note && preg_match('/(?<![a-z])eol(?![a-z])/i', $i->note));
+        $eolEans = $eolItems->pluck('note', 'ean')->filter();
+        $eolMpns = $eolItems->filter(fn ($i) => $i->mpn)->mapWithKeys(fn ($i) => [mb_strtolower($i->mpn) => $i->note]);
+        $eol = $shop->filter(fn (Product $p) => ($p->ean && $eolEans->has($p->ean)) || ($p->sku && $eolMpns->has(mb_strtolower($p->sku))));
+        $eolNotes = $eol->mapWithKeys(fn (Product $p) => [$p->id => $eolEans->get($p->ean) ?? $eolMpns->get(mb_strtolower((string) $p->sku))])->all();
+
+        return ['missing' => $missing->values(), 'new' => $new->values(), 'eol' => $eol->values(), 'eol_notes' => $eolNotes];
+    }
+
+    /** Propose the products the manufacturer marks as end of life on a range list. */
+    public function proposeEolFromRange(PriceList $list): int
+    {
+        $count = 0;
+
+        $diff = $this->compareRange($list);
+
+        foreach ($diff['eol'] as $product) {
+            if (! $product->phase_out_proposed_at) {
+                $product->forceFill(['phase_out_proposed_at' => now(), 'phase_out_reason' => ($list->brand ?: 'Fabrikant').": {$diff['eol_notes'][$product->id]} (lijst {$list->name})"])->saveQuietly();
+                $count++;
+            }
+        }
+
+        $this->summaryTask();
+
+        return $count;
     }
 
     /** Propose the products that are no longer on a range list. Returns the number proposed. */

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\InboundMails;
 use App\Filament\Resources\InboundMails\Pages\ListInboundMails;
 use App\Filament\Resources\InboundMails\Pages\ViewInboundMail;
 use App\Inbox\BidMailReader;
+use App\Inbox\RangeMailImporter;
 use App\Models\InboundMail;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -82,6 +83,25 @@ class InboundMailResource extends Resource
             });
     }
 
+    /** A price or range list as attachment: make it a range list (also for mail from before 5f, or forwarded). */
+    public static function readRangeAction(): Action
+    {
+        return Action::make('read_range')
+            ->label('Als assortimentslijst inlezen')
+            ->icon(Heroicon::OutlinedTableCells)
+            ->color('info')
+            ->visible(fn (InboundMail $record) => collect($record->attachments ?? [])->contains(fn ($a) => preg_match('/\.(xlsx|ods|csv|xls)$/i', $a['name'])))
+            ->action(function (InboundMail $record) {
+                $lists = app(RangeMailImporter::class)->import($record);
+
+                Notification::make()
+                    ->title($lists ? count($lists).' assortimentslijst(en) aangemaakt' : 'Geen lijst aangemaakt')
+                    ->body($record->note)
+                    ->{$lists ? 'success' : 'warning'}()
+                    ->send();
+            });
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
@@ -123,6 +143,7 @@ class InboundMailResource extends Resource
             ])
             ->recordActions([
                 self::readBidAction(),
+                self::readRangeAction(),
                 ViewAction::make(),
                 Action::make('ignore')
                     ->label('Negeren')

@@ -50,6 +50,20 @@ class EditPriceList extends EditRecord
                     $count = app(Lifecycle::class)->proposeFromRange($record);
                     Notification::make()->title("{$count} producten voorgesteld om uit te faseren")->body('Zie Webshop → Producten, tabblad "Uitfaseren?".')->success()->send();
                 }),
+            Action::make('range_eol')
+                ->label(fn (PriceList $record) => 'EOL volgens de fabrikant ('.app(Lifecycle::class)->compareRange($record)['eol']->count().')')
+                ->icon(Heroicon::OutlinedClock)
+                ->color('warning')
+                ->visible(fn (PriceList $record) => $record->is_range && $record->status === 'imported' && app(Lifecycle::class)->compareRange($record)['eol']->isNotEmpty())
+                ->modalHeading('In de shop, en op deze lijst als EOL gemarkeerd')
+                ->modalContent(fn (PriceList $record) => new HtmlString('<ul class="list-disc pl-5 text-sm">'
+                    .(fn ($diff) => $diff['eol']->map(fn ($p) => '<li>'.e($p->name).' <span class="text-gray-500">'.e($diff['eol_notes'][$p->id] ?? '').'</span></li>')->implode(''))(app(Lifecycle::class)->compareRange($record))
+                    .'</ul><p class="text-sm text-gray-500 mt-2">Uitgefaseerd blijft een product bestelbaar zolang een leverancier voorraad heeft.</p>'))
+                ->modalSubmitActionLabel('Voorstellen om uit te faseren')
+                ->action(function (PriceList $record) {
+                    $count = app(Lifecycle::class)->proposeEolFromRange($record);
+                    Notification::make()->title("{$count} producten voorgesteld om uit te faseren")->body('Zie Webshop → Producten, tabblad "Uitfaseren?".')->success()->send();
+                }),
             Action::make('range_new')
                 ->label(fn (PriceList $record) => 'Nieuw op de lijst ('.app(Lifecycle::class)->compareRange($record)['new']->count().')')
                 ->icon(Heroicon::OutlinedPlusCircle)

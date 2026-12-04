@@ -72,6 +72,9 @@ class PriceListResource extends Resource
                         Toggle::make('is_range')
                             ->label('Assortimentslijst van de fabrikant')
                             ->helperText('Na het inlezen vergelijk je de lijst met de shop: wat van dit merk niet meer op de lijst staat, en wat nieuw is.'),
+                        Toggle::make('all_sheets')
+                            ->label('Alle tabbladen inlezen')
+                            ->helperText('Ook de andere tabbladen met een EAN- en prijskolom, elk met hun eigen kopregel (zoals LG: Signage en Hotel TV).'),
                         Toggle::make('assume_available')
                             ->label('Ga uit van leverbaar')
                             ->helperText('Voor een distributeur zonder voorraadgegevens (zoals Midwich): wat op deze lijst staat met een prijs, toont de webshop als "Leverbaar" in plaats van nalevering of onbekend.'),
