@@ -61,9 +61,13 @@ class PurchasePrice
             ->where('pl.status', 'imported')
             ->where(fn ($q) => $q->whereNull('pl.valid_from')->orWhere('pl.valid_from', '<=', now()->toDateString()))
             ->where(fn ($q) => $q->whereNull('pl.valid_until')->orWhere('pl.valid_until', '>=', now()->toDateString()))
+            ->orderByDesc('pl.valid_from')
             ->orderByDesc('pl.imported_at')
             ->get(['pi.ean', 'pi.msrp', 'pi.purchase_price', 'pl.id as list_id', 'pl.name as list_name', 'pl.brand', 's.name as supplier'])
-            ->groupBy('ean');
+            ->groupBy('ean')
+            // Per brand only the newest list that has the product counts: a price increase replaces the old
+            // price, also when the new list is partial (iiyama mails only list what changed).
+            ->map(fn ($rows) => $rows->unique(fn ($r) => $r->brand ? 'brand:'.mb_strtolower($r->brand) : 'list:'.$r->list_id)->values());
 
         $productBrands = Product::query()->whereIn('ean', $eans)->pluck('brand', 'ean');
 

@@ -12,6 +12,7 @@ class InboundMail extends Model
     public const KINDS = [
         'bid_quote' => 'Bid / quote',
         'range_list' => 'Assortimentslijst',
+        'price_list' => 'Prijsinformatie',
         'other' => 'Overig',
     ];
 

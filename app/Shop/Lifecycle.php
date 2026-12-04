@@ -218,8 +218,18 @@ class Lifecycle
         $eolItems = $items->filter(fn ($i) => $i->note && preg_match('/(?<![a-z])eol(?![a-z])/i', $i->note));
         $eolEans = $eolItems->pluck('note', 'ean')->filter();
         $eolMpns = $eolItems->filter(fn ($i) => $i->mpn)->mapWithKeys(fn ($i) => [mb_strtolower($i->mpn) => $i->note]);
-        $eol = $shop->filter(fn (Product $p) => ($p->ean && $eolEans->has($p->ean)) || ($p->sku && $eolMpns->has(mb_strtolower($p->sku))));
-        $eolNotes = $eol->mapWithKeys(fn (Product $p) => [$p->id => $eolEans->get($p->ean) ?? $eolMpns->get(mb_strtolower((string) $p->sku))])->all();
+        // A short model ("TE8612MIS") also covers its variants ("TE8612MIS-B3AG").
+        $eolNote = function (Product $p) use ($eolEans, $eolMpns) {
+            if ($p->ean && $eolEans->has($p->ean)) {
+                return $eolEans->get($p->ean);
+            }
+
+            $sku = mb_strtolower((string) $p->sku);
+
+            return $sku === '' ? null : $eolMpns->first(fn ($note, $mpn) => $sku === $mpn || str_starts_with($sku, $mpn.'-'));
+        };
+        $eol = $shop->filter(fn (Product $p) => $eolNote($p) !== null);
+        $eolNotes = $eol->mapWithKeys(fn (Product $p) => [$p->id => $eolNote($p)])->all();
 
         return ['missing' => $missing->values(), 'new' => $new->values(), 'eol' => $eol->values(), 'eol_notes' => $eolNotes];
     }

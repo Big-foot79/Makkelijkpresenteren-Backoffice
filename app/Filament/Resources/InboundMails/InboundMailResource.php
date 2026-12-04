@@ -5,6 +5,7 @@ namespace App\Filament\Resources\InboundMails;
 use App\Filament\Resources\InboundMails\Pages\ListInboundMails;
 use App\Filament\Resources\InboundMails\Pages\ViewInboundMail;
 use App\Inbox\BidMailReader;
+use App\Inbox\PriceMailReader;
 use App\Inbox\RangeMailImporter;
 use App\Models\InboundMail;
 use BackedEnum;
@@ -102,6 +103,25 @@ class InboundMailResource extends Resource
             });
     }
 
+    /** A price table in the mail text (iiyama): a price list; also for mail from before this reader. */
+    public static function readPriceAction(): Action
+    {
+        return Action::make('read_price')
+            ->label('Prijsinformatie inlezen')
+            ->icon(Heroicon::OutlinedCurrencyEuro)
+            ->color('info')
+            ->visible(fn (InboundMail $record) => empty($record->attachments) && PriceMailReader::looksLikePriceMail((string) $record->body_text))
+            ->action(function (InboundMail $record) {
+                $list = app(PriceMailReader::class)->read($record);
+
+                Notification::make()
+                    ->title($list ? "Prijslijst {$list->name}" : 'Geen prijslijst gemaakt')
+                    ->body($record->fresh()->note)
+                    ->{$list ? 'success' : 'warning'}()
+                    ->send();
+            });
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
@@ -144,6 +164,7 @@ class InboundMailResource extends Resource
             ->recordActions([
                 self::readBidAction(),
                 self::readRangeAction(),
+                self::readPriceAction(),
                 ViewAction::make(),
                 Action::make('ignore')
                     ->label('Negeren')

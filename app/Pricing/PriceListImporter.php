@@ -215,6 +215,20 @@ class PriceListImporter
             throw new RuntimeException("Geen bruikbare regels gevonden ({$skipped} overgeslagen). Klopt de kopregel en de kolomkeuze?");
         }
 
+        $run->info(count($rows).' regels ingelezen uit '.count($sheets)." tabblad(en), {$skipped} overgeslagen (geen nummer of prijs)");
+
+        return $this->store($list, $rows, $run);
+    }
+
+    /**
+     * Save the lines of a list (from a file or from a mail): find EANs by part number, replace the old lines,
+     * and let an older range list of the same manufacturer lapse.
+     *
+     * @param  list<array{ean: ?string, mpn: ?string, description: ?string, msrp: ?float, purchase_price: ?float}>  $rows
+     */
+    public function store(PriceList $list, array $rows, JobRun $run): string
+    {
+        $rows = array_map(fn ($r) => $r + ['brand' => null, 'category' => null, 'note' => null, 'ean_source' => ($r['ean'] ?? null) ? 'list' : null], $rows);
         $rows = $this->resolveEansByMpn($rows, $list->brand);
         $withoutEan = count(array_filter($rows, fn ($r) => $r['ean'] === null));
         $byMpn = count(array_filter($rows, fn ($r) => $r['ean_source'] === 'mpn'));
@@ -234,7 +248,6 @@ class PriceListImporter
             ]);
         });
 
-        $run->info(count($rows).' regels ingelezen uit '.count($sheets)." tabblad(en), {$skipped} overgeslagen (geen nummer of prijs)");
         $run->info("{$byMpn} EAN's gevonden via artikelnummer of model (bij de leveranciers of in de webshop)");
 
         if ($withoutEan) {

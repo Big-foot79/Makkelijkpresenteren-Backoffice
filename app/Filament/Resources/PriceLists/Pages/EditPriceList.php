@@ -54,7 +54,7 @@ class EditPriceList extends EditRecord
                 ->label(fn (PriceList $record) => 'EOL volgens de fabrikant ('.app(Lifecycle::class)->compareRange($record)['eol']->count().')')
                 ->icon(Heroicon::OutlinedClock)
                 ->color('warning')
-                ->visible(fn (PriceList $record) => $record->is_range && $record->status === 'imported' && app(Lifecycle::class)->compareRange($record)['eol']->isNotEmpty())
+                ->visible(fn (PriceList $record) => $record->status === 'imported' && app(Lifecycle::class)->compareRange($record)['eol']->isNotEmpty())
                 ->modalHeading('In de shop, en op deze lijst als EOL gemarkeerd')
                 ->modalContent(fn (PriceList $record) => new HtmlString('<ul class="list-disc pl-5 text-sm">'
                     .(fn ($diff) => $diff['eol']->map(fn ($p) => '<li>'.e($p->name).' <span class="text-gray-500">'.e($diff['eol_notes'][$p->id] ?? '').'</span></li>')->implode(''))(app(Lifecycle::class)->compareRange($record))
@@ -67,7 +67,7 @@ class EditPriceList extends EditRecord
             Action::make('range_new')
                 ->label(fn (PriceList $record) => 'Nieuw op de lijst ('.app(Lifecycle::class)->compareRange($record)['new']->count().')')
                 ->icon(Heroicon::OutlinedPlusCircle)
-                ->visible(fn (PriceList $record) => $record->is_range && $record->status === 'imported')
+                ->visible(fn (PriceList $record) => $record->status === 'imported' && ($record->is_range || $record->inbound_mail_id))
                 ->modalHeading('Nieuw op de lijst, nog niet in de backoffice')
                 ->modalDescription('Aangevinkte producten worden concepten, gevuld vanuit Icecat (en AI-teksten als die zijn ingesteld). Prijs aanvullen en publiceren doe je daarna zelf.')
                 ->schema(fn (PriceList $record) => [

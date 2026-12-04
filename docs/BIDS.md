@@ -196,4 +196,25 @@ doorstuurt. Het merk komt uit de bestandsnaam of het onderwerp, als heel woord: 
 - **Niet gelukt?** Een oud .xls-bestand of een onbekend merk: de notitie bij het bericht zegt wat er moet
   gebeuren. Herkent de import de kolommen niet, dan staat de lijst klaar om ze te kiezen.
 
-iiyama stuurt het assortiment per mail; dat volgt zodra er een voorbeeld is.
+### Prijsinformatie in de mailtekst (iiyama)
+
+iiyama stuurt geen bestand, maar een tabel in de mail zelf: een nieuwe prijslijst (model, EAN, marktprijs
+incl. en ex. btw, eventueel jullie prijs en een opmerking, en de verwachte inkoop via de distributeur op basis
+van een SBO), of prijsverhogingen (model, pijl, straatprijs incl. en ex. btw, opmerking). Zo'n mail wordt
+vanzelf herkend (soort **Prijsinformatie**) en een prijslijst:
+
+- Een regel begint bij een modelnummer; de EAN, de prijzen en de opmerking erna horen erbij. Lege cellen
+  vallen in de tekst weg, daarom telt de volgorde: de tweede prijs is de straatprijs ex. btw (adviesprijs),
+  en bij een prijslijst met "verwachte inkoop" is de laatste prijs de inkoop.
+- Modellen die iiyama aanraadt **offline te halen** krijgen de opmerking "EOL" en staan onder de knop
+  **EOL volgens de fabrikant**. Een kort model ("TE8612MIS") geldt ook voor de varianten ("TE8612MIS-B3AG").
+- De datum komt uit het onderwerp of de tekst ("ingaande op 2 november 2026", "16-feb"); anders de dag van
+  ontvangst.
+- Zo'n mail is een **deel** van het assortiment: er is geen knop "Niet meer op de lijst".
+- Kleuren (rood = gewijzigd, paars = nieuw) gaan in de tekst verloren; "nieuw" is wat de backoffice nog niet kent.
+
+**Per merk telt de nieuwste lijst** (op geldigheidsdatum) waarop een product staat. Een prijsverhoging vervangt
+dus de oudere prijs, ook als de nieuwe lijst maar een deel van het assortiment noemt; de oude "verwachte
+inkoop" telt dan niet meer mee.
+
+Mail die er al stond: Postvak → **Prijsinformatie inlezen**.
