@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ProcessWooWebhook;
 use App\Models\ShopConnection;
+use App\Support\CustomerKey;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -34,9 +35,32 @@ class WooWebhookController
         }
 
         if (in_array($topic, self::TOPICS, true) && is_array($payload = $request->json()->all())) {
-            ProcessWooWebhook::dispatch($topic, $payload);
+            ProcessWooWebhook::dispatch($topic, str_starts_with($topic, 'order.') ? self::orderWithoutPersonalData($payload) : $payload);
         }
 
         return response('accepted', 202);
+    }
+
+    /**
+     * Only what the backoffice uses of an order, before it goes into the queue (a failed job keeps its payload):
+     * no name, e-mail, phone or address. The customer key is made here from the e-mail address.
+     */
+    public static function orderWithoutPersonalData(array $o): array
+    {
+        return [
+            'id' => $o['id'] ?? null,
+            'number' => $o['number'] ?? null,
+            'status' => $o['status'] ?? null,
+            'currency' => $o['currency'] ?? null,
+            'total' => $o['total'] ?? null,
+            'date_created_gmt' => $o['date_created_gmt'] ?? null,
+            'customer_id' => $o['customer_id'] ?? null,
+            'customer_key' => CustomerKey::for($o['billing']['email'] ?? null),
+            'billing' => ['company' => $o['billing']['company'] ?? null],
+            'line_items' => collect($o['line_items'] ?? [])->map(fn ($l) => collect($l)->only(['product_id', 'sku', 'name', 'quantity', 'total'])->all())->all(),
+            'coupon_lines' => collect($o['coupon_lines'] ?? [])->map(fn ($c) => ['code' => $c['code'] ?? null])->all(),
+            'meta_data' => collect($o['meta_data'] ?? [])->filter(fn ($m) => str_starts_with((string) ($m['key'] ?? ''), '_wc_order_attribution_') || in_array($m['key'] ?? '', ['_gclid', 'gclid'], true))
+                ->map(fn ($m) => ['key' => $m['key'], 'value' => $m['value'] ?? null])->values()->all(),
+        ];
     }
 }

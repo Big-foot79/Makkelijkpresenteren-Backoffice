@@ -10,6 +10,7 @@ use App\Pricing\BidRequester;
 use App\Shop\ShopSync;
 use App\Shop\WooProductData;
 use App\Support\Actor;
+use App\Support\CustomerKey;
 use App\Support\Parse;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -97,6 +98,9 @@ class ProcessWooWebhook implements ShouldQueue
             'currency' => $o['currency'] ?? 'EUR',
             'total' => Parse::decimal($o['total'] ?? null),
             'company' => Parse::text(Arr::get($o, 'billing.company')),
+            // No name, e-mail or address: only the customer number and a key derived from the e-mail address.
+            'customer_id' => ((int) ($o['customer_id'] ?? 0)) ?: null,
+            'customer_key' => $o['customer_key'] ?? CustomerKey::for(Arr::get($o, 'billing.email')),
             'lines' => collect($o['line_items'] ?? [])->map(fn ($line) => [
                 'woo_product_id' => $line['product_id'] ?? null,
                 'sku' => $line['sku'] ?? null,

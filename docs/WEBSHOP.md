@@ -60,10 +60,22 @@ Op volgorde: het GTIN-veld (`global_unique_id`, WooCommerce 9.2+), een attribuut
 EAN / EAN nummer / GTIN / Barcode, of een metaveld (`_ean`, `_wpm_gtin_code`, `_alg_ean`,
 `hwp_product_gtin`, `_ts_gtin`, …).
 
-## Bestellingen
+## Bestellingen en klantgegevens
 
-Alleen zakelijke gegevens: nummer, status, totaal, bedrijfsnaam, regels en herkomst (UTM, landingspagina,
-gclid). Geen namen, e-mailadressen of adressen.
+Besluit van 4 december 2026: **persoonsgegevens blijven in WooCommerce.** Per bestelling bewaart de backoffice
+alleen nummer, status, totaal, bedrijfsnaam, regels, herkomst (UTM, landingspagina, gclid) en:
+
+- het **klantnummer** van WooCommerce (bij een account);
+- een **klantsleutel**: een HMAC van het e-mailadres met een geheim van de backoffice. Hetzelfde adres geeft
+  altijd dezelfde sleutel, zodat herhaalaankopen herkend worden, ook van gasten. Het e-mailadres is er niet uit
+  terug te rekenen.
+
+Geen namen, e-mailadressen, telefoonnummers of adressen. Al bij binnenkomst van de webhook wordt de bestelling
+uitgekleed, zodat er ook in de wachtrij (en bij een mislukte job) niets persoonlijks staat. Een scherm dat de klant
+moet tonen, haalt die gegevens op dat moment uit WooCommerce en slaat ze niet op. Oudere bestellingen krijgen
+klantnummer en sleutel met **Klantsleutels aanvullen** (Systeem → Webshop; leest de shop alleen).
+
+Uitzondering: offertes bevatten contactnaam en e-mailadres (besluit van 4 december 2026).
 
 ## Productinhoud (fase 4)
 

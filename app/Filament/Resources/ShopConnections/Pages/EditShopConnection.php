@@ -4,9 +4,11 @@ namespace App\Filament\Resources\ShopConnections\Pages;
 
 use App\Filament\Resources\ShopConnections\ShopConnectionResource;
 use App\Filament\Resources\WooProducts\WooProductResource;
+use App\Jobs\FillCustomerKeys;
 use App\Jobs\RefreshShopProducts;
 use App\Jobs\SyncShopProducts;
 use App\Models\ShopConnection;
+use App\Models\WooOrder;
 use App\Shop\WooClient;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -59,6 +61,17 @@ class EditShopConnection extends EditRecord
                 ->action(function () {
                     RefreshShopProducts::dispatch();
                     Notification::make()->title('Ophalen gestart')->body('Het koppelrapport staat onder Webshop → Koppelrapport zodra de run klaar is.')->success()->send();
+                }),
+            Action::make('customer_keys')
+                ->label('Klantsleutels aanvullen')
+                ->icon(Heroicon::OutlinedFingerPrint)
+                ->color('gray')
+                ->visible(fn (ShopConnection $record) => $record->hasCredentials() && WooOrder::query()->whereNull('customer_key')->exists())
+                ->requiresConfirmation()
+                ->modalDescription('Eenmalig voor oudere bestellingen: leest klantnummer en e-mailadres uit de webshop en bewaart alleen het klantnummer en een klantsleutel (niet terug te rekenen). Er wordt niets in de webshop veranderd en geen e-mailadres opgeslagen.')
+                ->action(function () {
+                    FillCustomerKeys::dispatch();
+                    Notification::make()->title('Aanvullen gestart')->body('Zie Werk → Runs.')->success()->send();
                 }),
             Action::make('report')
                 ->label('Koppelrapport')
