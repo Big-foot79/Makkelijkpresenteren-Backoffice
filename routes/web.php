@@ -23,3 +23,7 @@ Route::get('/admin/postvak/{mail}/bijlage/{index}', InboundAttachmentController:
     ->middleware(['auth'])
     ->whereNumber('index')
     ->name('inbox.attachment');
+
+// Laravel (and Passport's OAuth consent screen) send guests to the route "login": that is Filament's sign-in.
+// The intended URL stays in the session, so after signing in you land back on the consent screen.
+Route::redirect('/login', '/admin/login')->name('login');

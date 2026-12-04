@@ -3,8 +3,13 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\BackofficeStatus;
+use App\Mcp\Tools\ListBids;
+use App\Mcp\Tools\ListInboundMails;
 use App\Mcp\Tools\ListJobRuns;
 use App\Mcp\Tools\ListOpenTasks;
+use App\Mcp\Tools\ListPriceLists;
+use App\Mcp\Tools\ListQuotes;
+use App\Mcp\Tools\ReadInboundMail;
 use App\Mcp\Tools\SearchProducts;
 use App\Mcp\Tools\SearchSupplierItems;
 use Laravel\Mcp\Server;
@@ -13,7 +18,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 
 #[Name('Makkelijkpresenteren Backoffice')]
-#[Version('0.3.0')]
+#[Version('0.4.0')]
 #[Instructions(<<<'TXT'
     Backoffice of the webshop makkelijkpresenteren.nl (AV equipment: displays, projectors,
     video conferencing). The backoffice is the source of truth for products, prices, stock and
@@ -28,6 +33,13 @@ use Laravel\Mcp\Server\Attributes\Version;
       availability per EAN (search-supplier-items).
     - Tasks: everything that needs a decision (sync conflict, failed run, no match, price deviation,
       approval). Start with backoffice-status for an overview.
+    - Mailbox (Postvak): mail to the shared inkoop mailbox, such as bid confirmations (Sales Quote) and
+      range lists of manufacturers (list-inbound-mails, read-inbound-mail; spreadsheets show their rows).
+    - Price lists: lists of manufacturers and distributors; range lists define a brand's current range,
+      with notes such as "EOL" (list-price-lists).
+    - Bids: special purchase prices per end customer, bid requests and kick-back (list-bids).
+    - Quotes: quotes to business customers with the discount as a shop coupon (list-quotes).
+    All tools only read. Changes are made in the backoffice screens, with a person's approval.
 
     Rules: you act as your own agent user and every change is logged under your name. Actions with
     consequences (publishing prices, purchase orders, emails to manufacturers) are never executed
@@ -41,6 +53,11 @@ class BackofficeServer extends Server
         ListJobRuns::class,
         SearchSupplierItems::class,
         SearchProducts::class,
+        ListInboundMails::class,
+        ReadInboundMail::class,
+        ListPriceLists::class,
+        ListBids::class,
+        ListQuotes::class,
     ];
 
     protected array $resources = [
