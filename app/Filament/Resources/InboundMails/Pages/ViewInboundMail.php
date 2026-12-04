@@ -8,4 +8,9 @@ use Filament\Resources\Pages\ViewRecord;
 class ViewInboundMail extends ViewRecord
 {
     protected static string $resource = InboundMailResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [InboundMailResource::readBidAction()];
+    }
 }

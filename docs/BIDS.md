@@ -5,7 +5,7 @@
 | Stap | Wat |
 |---|---|
 | **5a** | Mailbox: een gedeelde Microsoft 365-mailbox, elke 10 minuten gelezen. Werk → **Postvak**. Herkent bids/quotes en assortimentslijsten aan afzender en onderwerp. |
-| 5b | Bids inlezen (de bid staat als tekst in de mail, bij ALSO en TD Synnex gelijk; wacht op een voorbeeld): de Sales Quote van ALSO (en TD Synnex) uitlezen tot een bid: quotenummer, eindklant, artikel, minimumaantal, stukprijs, geldig tot, voorwaarden. |
+| **5b** ✓ | Bids inlezen (de bid staat als tekst in de mail, bij ALSO en TD Synnex gelijk): de Sales Quote van ALSO (en TD Synnex) uitlezen tot een bid: quotenummer, eindklant, artikel, minimumaantal, stukprijs, geldig tot, voorwaarden. |
 | **5c** ✓ | Bids in de inkoop: een geldige bid telt mee in de verwachte inkoop en marge, voor die klant; hergebruik bij een volgende order. |
 | **5d** ✓ | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
 | 5e | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
@@ -103,3 +103,24 @@ waarbij onder **Merkafspraken** "Bidprijzen per mail" staat. Daar stel je ook in
 Er gaat nooit een mail weg zonder dat iemand op Versturen klikt. De ondertekening stel je in onder
 Instellingen → Mailbox. Zorg dat de bevestigingen van ALSO en TD Synnex in de gedeelde mailbox
 binnenkomen (adres bij de leverancier of een doorstuurregel); daar leest 5b ze straks uit.
+
+## Bids uitlezen (5b)
+
+ALSO en TD Synnex sturen de bid als **Sales Quote** in de tekst van de mail, in dezelfde opbouw. De
+backoffice herkent zo'n mail aan de regel "Sales Quote QT…", dus ook als je hem doorstuurt. Uit de mail
+komen:
+
+| In de mail | In de bid |
+|---|---|
+| Sales Quote **QT…** ALSO Nederland B.V. / TD SYNNEX … | quotenummer en leverancier |
+| End-User: naam, plaats | eindklant (plaats in de notitie) |
+| No. · (Description) · Quantity · Unit Price Excl. VAT · Valid until | per artikel: artikelnummer, minimumaantal, bidprijs, geldig tot |
+| "Afname in één keer …", "minimale aantallen", kick-back | voorwaarden en "in één keer afnemen" |
+
+Het artikel koppelt zichzelf aan het product op het artikelnummer (= SKU). Is er een verstuurde (of nog
+klaargezette) bidaanvraag voor dezelfde eindklant en hetzelfde product, dan wordt die "Bid ontvangen". Er
+komt een taak **"Bid QT… ontvangen: order … bestellen bij ALSO"**. Dezelfde quote nog een keer
+(opnieuw gestuurd of twee keer doorgestuurd) werkt de bid bij, maar maakt geen tweede aan.
+
+Mail die binnenkwam voordat de lezer bestond, of die niet vanzelf herkend werd: Postvak → **Bid uitlezen**.
+Lukt het uitlezen niet, dan zegt de notitie bij het bericht dat, en voer je de bid met de hand in.

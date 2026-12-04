@@ -17,7 +17,7 @@ class MailFetcher
     /** Attachments larger than this are listed but not stored. */
     private const MAX_ATTACHMENT = 25 * 1024 * 1024;
 
-    public function __construct(private readonly GraphMailbox $mailbox) {}
+    public function __construct(private readonly GraphMailbox $mailbox, private readonly BidMailReader $bids) {}
 
     public function run(JobRun $run): string
     {
@@ -51,6 +51,10 @@ class MailFetcher
             $mail->kind = self::classify($mail);
             $mail->save();
             $new++;
+
+            if ($mail->kind === 'bid_quote' && ($bid = $this->bids->read($mail))) {
+                $run->info("Bid {$bid->number} gelezen ({$bid->end_customer})");
+            }
         }
 
         $run->info("Sinds {$since->timezone('Europe/Amsterdam')->format('d-m-Y H:i')} gekeken in ".$this->mailbox->mailbox());
@@ -83,6 +87,7 @@ class MailFetcher
         $files = collect($mail->attachments ?? [])->pluck('name')->map(fn ($n) => mb_strtolower($n));
 
         return match (true) {
+            (bool) preg_match('/Sales Quote\s+QT\d+/i', (string) $mail->body_text) => 'bid_quote',
             str_contains($subject, 'quote') || str_contains($subject, 'offerte') || str_contains($subject, 'bid') || str_contains($subject, 'projectpri') => 'bid_quote',
             $files->contains(fn ($n) => preg_match('/\.(xlsx|xls|csv)$/', $n)) && preg_match('/(assortiment|range|portfolio|pricelist|prijslijst|eol|end of life)/', $subject.' '.$files->implode(' ')) => 'range_list',
             default => 'other',

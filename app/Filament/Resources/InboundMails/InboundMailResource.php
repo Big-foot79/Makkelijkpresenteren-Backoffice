@@ -4,12 +4,14 @@ namespace App\Filament\Resources\InboundMails;
 
 use App\Filament\Resources\InboundMails\Pages\ListInboundMails;
 use App\Filament\Resources\InboundMails\Pages\ViewInboundMail;
+use App\Inbox\BidMailReader;
 use App\Models\InboundMail;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -61,6 +63,25 @@ class InboundMailResource extends Resource
         return $links->isEmpty() ? null : new HtmlString($links->implode('<br>'));
     }
 
+    /** Read a sales quote into a bid (again); also for mail that came in before the reader existed. */
+    public static function readBidAction(): Action
+    {
+        return Action::make('read_bid')
+            ->label('Bid uitlezen')
+            ->icon(Heroicon::OutlinedDocumentMagnifyingGlass)
+            ->color('success')
+            ->visible(fn (InboundMail $record) => (bool) preg_match('/Sales Quote\s+QT\d+/i', (string) $record->body_text))
+            ->action(function (InboundMail $record) {
+                $bid = app(BidMailReader::class)->read($record);
+                $record->kind = 'bid_quote';
+                $record->save();
+
+                $bid
+                    ? Notification::make()->title("Bid {$bid->number} voor {$bid->end_customer}")->body($record->note)->success()->send()
+                    : Notification::make()->title('Geen bid gevonden')->body($record->note)->warning()->send();
+            });
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
@@ -101,6 +122,7 @@ class InboundMailResource extends Resource
                 SelectFilter::make('status')->label('Status')->options(InboundMail::STATUSES),
             ])
             ->recordActions([
+                self::readBidAction(),
                 ViewAction::make(),
                 Action::make('ignore')
                     ->label('Negeren')
