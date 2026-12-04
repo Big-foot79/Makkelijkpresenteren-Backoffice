@@ -6,6 +6,7 @@ use App\Mcp\Tools\BackofficeStatus;
 use App\Mcp\Tools\ListBids;
 use App\Mcp\Tools\ListInboundMails;
 use App\Mcp\Tools\ListJobRuns;
+use App\Mcp\Tools\ListLinkReport;
 use App\Mcp\Tools\ListOpenTasks;
 use App\Mcp\Tools\ListPriceLists;
 use App\Mcp\Tools\ListQuotes;
@@ -18,7 +19,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 
 #[Name('Makkelijkpresenteren Backoffice')]
-#[Version('0.4.0')]
+#[Version('0.5.0')]
 #[Instructions(<<<'TXT'
     Backoffice of the webshop makkelijkpresenteren.nl (AV equipment: displays, projectors,
     video conferencing). The backoffice is the source of truth for products, prices, stock and
@@ -29,6 +30,8 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Products: what the webshop sells, linked to WooCommerce, with webshop price, lowest purchase
       price, margin and availability (search-products). The backoffice pushes price and availability
       to the shop; a change made directly in WooCommerce becomes a sync-conflict task.
+    - Link report: every WooCommerce product and whether it links on EAN (no EAN, EAN suggested,
+      duplicate) (list-link-report).
     - Supplier items: the full catalogues of the distributors with purchase price, stock and
       availability per EAN (search-supplier-items).
     - Tasks: everything that needs a decision (sync conflict, failed run, no match, price deviation,
@@ -58,6 +61,7 @@ class BackofficeServer extends Server
         ListPriceLists::class,
         ListBids::class,
         ListQuotes::class,
+        ListLinkReport::class,
     ];
 
     protected array $resources = [

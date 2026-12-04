@@ -85,6 +85,7 @@ php artisan mcp:inspector mcp
 | `list-price-lists` | Lezen | Prijs- en assortimentslijsten; met `id` ook de regels, te filteren (bijv. op "EOL") |
 | `list-bids` | Lezen | Bids per eindklant met regels en kick-back, en de open bidaanvragen |
 | `list-quotes` | Lezen | Offertes met regels, shopprijs, offerteprijs en korting (zonder contactgegevens) |
+| `list-link-report` | Lezen | Koppelrapport: aantallen per koppelstatus, of de producten met een status (zonder EAN, EAN voorgesteld) met SKU, naam en voorgestelde EAN |
 
 ## Gepland
 

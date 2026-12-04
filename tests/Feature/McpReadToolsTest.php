@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Mcp\Servers\BackofficeServer;
 use App\Mcp\Tools\ListBids;
 use App\Mcp\Tools\ListInboundMails;
+use App\Mcp\Tools\ListLinkReport;
 use App\Mcp\Tools\ListPriceLists;
 use App\Mcp\Tools\ListQuotes;
 use App\Mcp\Tools\ReadInboundMail;
@@ -15,6 +16,7 @@ use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\Quote;
 use App\Models\User;
+use App\Models\WooProduct;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -63,5 +65,18 @@ class McpReadToolsTest extends TestCase
         $quote->lines()->create(['product_id' => $product->id, 'quantity' => 2, 'quote_price' => 900]);
         BackofficeServer::actingAs($this->agent())->tool(ListQuotes::class, [])
             ->assertOk()->assertSee('Voorbeeld B.V.')->assertDontSee('geheim@voorbeeld.test');
+    }
+
+    public function test_link_report(): void
+    {
+        WooProduct::create(['woo_id' => 11, 'name' => 'Beugel Voorbeeld 55', 'sku' => 'BV-55', 'match_status' => 'no_ean']);
+        WooProduct::create(['woo_id' => 12, 'name' => 'Scherm Voorbeeld 65', 'sku' => 'SV-65', 'match_status' => 'ean_suggested', 'suggested_ean' => '8806000000048', 'suggested_from' => 'ALSO']);
+        WooProduct::create(['woo_id' => 13, 'name' => 'Scherm Gekoppeld', 'ean' => '8806000000055', 'match_status' => 'linked']);
+
+        BackofficeServer::actingAs($this->agent())->tool(ListLinkReport::class, [])
+            ->assertOk()->assertSee('no_ean')->assertDontSee('Beugel Voorbeeld');
+
+        BackofficeServer::actingAs($this->agent())->tool(ListLinkReport::class, ['status' => 'ean_suggested'])
+            ->assertOk()->assertSee('8806000000048')->assertSee('ALSO')->assertDontSee('Beugel Voorbeeld')->assertDontSee('Scherm Gekoppeld');
     }
 }
