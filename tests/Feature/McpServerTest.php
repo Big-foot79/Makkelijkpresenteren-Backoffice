@@ -88,6 +88,7 @@ class McpServerTest extends TestCase
             ->assertOk()
             ->assertSee('backoffice-status')
             ->assertSee('list-open-tasks')
-            ->assertSee('list-job-runs');
+            ->assertSee('list-job-runs')
+            ->assertSee('list-link-report');
     }
 }
