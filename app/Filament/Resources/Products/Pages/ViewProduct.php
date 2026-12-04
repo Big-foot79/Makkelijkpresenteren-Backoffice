@@ -59,12 +59,14 @@ class ViewProduct extends ViewRecord
                             ->label('EAN')
                             ->fontFamily('mono')
                             ->copyable()
-                            ->helperText(fn (Product $record) => $record->supplier_eans
-                                ? 'Bij leveranciers ook als: '.implode(', ', $record->supplier_eans).' (zelfde artikelnummer en merk)'
-                                : null)
+                            ->helperText(fn (Product $record) => match (true) {
+                                $record->ean === null && $record->no_ean_reason !== null => 'Bewust zonder EAN: '.(Product::NO_EAN_REASONS[$record->no_ean_reason] ?? $record->no_ean_reason).'. Gekoppeld op SKU, beschikbaarheid blijft "Leverbaar".',
+                                $record->ean === null => null,
+                                (bool) $record->supplier_eans => 'Bij leveranciers ook als: '.implode(', ', $record->supplier_eans).' (zelfde artikelnummer en merk). Klik voor alle leveranciersartikelen met deze EAN.',
+                                default => 'Klik voor alle leveranciersartikelen met deze EAN.',
+                            })
                             ->placeholder('—')
-                            ->url(fn (Product $record) => $record->ean ? SupplierItemResource::getUrl('index', ['tableSearch' => $record->ean]) : null)
-                            ->helperText('Klik voor alle leveranciersartikelen met deze EAN.'),
+                            ->url(fn (Product $record) => $record->ean ? SupplierItemResource::getUrl('index', ['tableSearch' => $record->ean]) : null),
                         TextEntry::make('status')->label('Publicatie')->formatStateUsing(fn (?string $state) => Product::STATUSES[$state] ?? $state),
                     ]),
                 Section::make('Prijs')

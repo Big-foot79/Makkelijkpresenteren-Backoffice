@@ -46,6 +46,29 @@ sync dat product over.
    bezorg-URL, API v3: Product bijgewerkt, Product aangemaakt, Product verwijderd, Bestelling aangemaakt.
 7. Pas dan **Schrijven naar de webshop** aanzetten.
 
+## Producten zonder EAN
+
+Sommige producten hebben bewust geen EAN: samengestelde producten (zoals een thuiswerkset), merken zonder EAN (Astrogate, eShare) en oude producten die weg moeten (de garantie-uitbreidingen van Ctouch). In het koppelrapport kies je bij zo'n product **Zonder EAN koppelen** (of voor een selectie in één keer), met een reden:
+
+| Reden | Wat er gebeurt |
+|---|---|
+| Samengesteld product | Gekoppeld op SKU, prijs stel je zelf in. |
+| Merk zonder EAN | Gekoppeld op SKU. Komt het merk later via Odoo, dan wordt de Odoo-artikelcode de sleutel. |
+| Uitfaseren | Komt meteen onder Producten → "Uitfaseren?". Daar kies je Uitfaseren en daarna Archiveren; de pagina stuurt dan door. Er wordt niets verwijderd. |
+
+Deze producten blijven **Leverbaar**: geen distributeur kent ze, dus de sync laat de beschikbaarheid met rust. Ze verdwijnen uit "Geen EAN" en blijven gekoppeld bij een nieuwe ophaalronde. Er wordt niets in de webshop veranderd.
+
+## Minimummarge
+
+Elke nacht (04:15) en na het inlezen van een prijslijst rekent de backoffice per gekoppeld product de marge uit op de **afgesproken inkoop**: een bid- of inkoopprijs uit een prijslijst, of de adviesprijs min de merkkorting (Merkafspraken). Distributeursprijzen tellen hier niet mee: door bids kloppen die zelden. Producten met alleen een distributeursprijs worden niet beoordeeld; de taak noemt hoeveel het er zijn.
+
+Onder de minimummarge (Instellingen → Marge, standaard 10%, dezelfde als voor offertes):
+
+- één taak "Prijsafwijking": "N producten onder 10% marge";
+- tabblad **Marge te laag** onder Producten, met in de margekolom de afgesproken marge en de adviesprijs.
+
+Per product (of selectie): **Prijs naar adviesprijs** (de webshopprijs wordt de adviesprijs; gaat met de sync naar de shop als schrijven aan staat), zelf de prijs aanpassen, of **Lage marge accepteren** (niet meer gemeld totdat de afgesproken inkoop verandert).
+
 ## Andere EAN's bij leveranciers
 
 Fabrikanten gebruiken vaak meerdere EAN's per model (per regio of verpakking). Een distributeur voert een

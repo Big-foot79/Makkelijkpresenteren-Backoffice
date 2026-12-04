@@ -20,6 +20,7 @@ use App\Models\Advice;
 use App\Models\Product;
 use App\Models\ShopConnection;
 use App\Models\WooCategory;
+use App\Pricing\MarginCheck;
 use App\Pricing\PurchasePrice;
 use App\Shop\Lifecycle;
 use App\Suppliers\StockAvailability;
@@ -223,7 +224,10 @@ class ProductResource extends Resource
                     ))
                     ->formatStateUsing(fn (?float $state) => $state === null ? null : number_format($state, 1, ',', '.').'%')
                     ->placeholder('—')
-                    ->color(fn (?float $state) => $state === null ? 'gray' : ($state < 5 ? 'danger' : ($state < 12 ? 'warning' : 'success'))),
+                    ->description(fn (Product $record) => $record->margin_low_since && isset($record->margin_check['margin'])
+                        ? 'afgesproken: '.number_format($record->margin_check['margin'], 1, ',', '.').'%'.($record->margin_check['msrp'] ?? null ? ' · advies € '.number_format($record->margin_check['msrp'], 2, ',', '.') : '')
+                        : null)
+                    ->color(fn (?float $state, Product $record) => $record->margin_low_since ? 'danger' : ($state === null ? 'gray' : ($state < 5 ? 'danger' : ($state < 12 ? 'warning' : 'success')))),
                 TextColumn::make('availability')
                     ->label('Beschikbaarheid')
                     ->badge()
@@ -350,6 +354,32 @@ class ProductResource extends Resource
                         $todo->each(fn (Product $p) => app(Lifecycle::class)->archive($p));
                         app(Lifecycle::class)->summaryTask();
                         Notification::make()->title("{$todo->count()} producten gearchiveerd")->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('to_advice_price')
+                    ->label('Prijs naar adviesprijs')
+                    ->icon(Heroicon::OutlinedArrowTrendingUp)
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalDescription('De webshopprijs (excl. btw) wordt de adviesprijs uit de laatste margecontrole. Een actieprijs blijft staan. Producten zonder bekende adviesprijs worden overgeslagen. De nieuwe prijs gaat met de sync naar de webshop als schrijven aan staat.')
+                    ->action(function (Collection $records) {
+                        $done = $records->filter(fn (Product $p) => MarginCheck::toAdvicePrice($p));
+                        if ($done->isNotEmpty()) {
+                            SyncShopProducts::dispatch($done->modelKeys());
+                        }
+                        app(MarginCheck::class)->summaryTask();
+                        Notification::make()->title("{$done->count()} prijzen naar de adviesprijs")->body(($records->count() - $done->count()).' overgeslagen (geen adviesprijs bekend).')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('accept_margin')
+                    ->label('Lage marge accepteren')
+                    ->icon(Heroicon::OutlinedHandThumbUp)
+                    ->color('gray')
+                    ->modalDescription('Deze producten worden niet meer gemeld, totdat de afgesproken inkoopprijs verandert.')
+                    ->requiresConfirmation()
+                    ->action(function (Collection $records) {
+                        $records->each(fn (Product $p) => MarginCheck::accept($p));
+                        app(MarginCheck::class)->summaryTask();
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('dismiss_phase_out')

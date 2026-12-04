@@ -23,6 +23,10 @@ class ListProducts extends ListRecords
                 ->badge(fn () => Product::query()->whereNull('lifecycle')->whereNotNull('phase_out_proposed_at')->count() ?: null)
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('lifecycle')->whereNotNull('phase_out_proposed_at')),
+            'margin_low' => Tab::make('Marge te laag')
+                ->badge(fn () => Product::query()->whereNull('lifecycle')->whereNotNull('margin_low_since')->count() ?: null)
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('lifecycle')->whereNotNull('margin_low_since')),
             'phasing_out' => Tab::make('Uitgefaseerd')->modifyQueryUsing(fn (Builder $query) => $query->where('lifecycle', 'phasing_out')),
             'archive' => Tab::make('Archiveren?')
                 ->badge(fn () => $lifecycle->readyToArchive()->count() ?: null)

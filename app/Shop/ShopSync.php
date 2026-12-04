@@ -281,6 +281,11 @@ class ShopSync
         $availability = $this->availability->forProducts($products);
 
         foreach ($products as $product) {
+            // Linked on purpose without EAN: no distributor knows it, it stays "Leverbaar".
+            if ($product->no_ean_reason !== null && $product->matchEans() === []) {
+                continue;
+            }
+
             $a = $availability->get($product->id);
             $status = $a['status'] ?? 'unknown';
             $date = $a['next_date'] ?? null;

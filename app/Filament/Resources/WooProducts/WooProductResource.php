@@ -7,11 +7,13 @@ use App\Filament\Resources\SupplierItems\SupplierItemResource;
 use App\Filament\Resources\WooProducts\Pages\ListWooProducts;
 use App\Jobs\TakeOverShopContent;
 use App\Models\JobRun;
+use App\Models\Product;
 use App\Models\WooProduct;
 use App\Shop\ShopCatalog;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
+use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -117,6 +119,15 @@ class WooProductResource extends Resource
                     ->modalDescription('Alleen geselecteerde producten met status "EAN gevonden" worden gekoppeld; de rest wordt overgeslagen.')
                     ->action(fn (Collection $records) => self::accept($records->pluck('woo_id')->all()))
                     ->deselectRecordsAfterCompletion(),
+                BulkAction::make('link_without_ean')
+                    ->label('Koppelen zonder EAN')
+                    ->icon(Heroicon::OutlinedLink)
+                    ->color('gray')
+                    ->visible(fn () => auth()->user()?->isAdmin())
+                    ->modalDescription(self::WITHOUT_EAN_HELP)
+                    ->schema([self::reasonField()])
+                    ->action(fn (Collection $records, array $data) => self::linkWithoutEan($records->pluck('woo_id')->all(), $data['reason']))
+                    ->deselectRecordsAfterCompletion(),
             ])
             ->recordUrl(fn (WooProduct $record) => $record->product_id ? ProductResource::getUrl('view', ['record' => $record->product_id]) : null)
             ->recordActions([
@@ -127,6 +138,14 @@ class WooProductResource extends Resource
                     ->requiresConfirmation()
                     ->modalDescription(fn (WooProduct $record) => "EAN {$record->suggested_ean} ({$record->suggested_from}) wordt de EAN van {$record->name} en het product wordt gekoppeld. Met de volgende sync komt de EAN ook in het GTIN-veld van de webshop.")
                     ->action(fn (WooProduct $record) => self::accept([$record->woo_id])),
+                Action::make('link_without_ean')
+                    ->label('Zonder EAN koppelen')
+                    ->icon(Heroicon::OutlinedLink)
+                    ->color('gray')
+                    ->visible(fn (WooProduct $record) => $record->match_status === 'no_ean' && auth()->user()?->isAdmin())
+                    ->modalDescription(self::WITHOUT_EAN_HELP)
+                    ->schema([self::reasonField()])
+                    ->action(fn (WooProduct $record, array $data) => self::linkWithoutEan([$record->woo_id], $data['reason'])),
                 Action::make('open_shop')
                     ->hiddenLabel()
                     ->tooltip('Openen in WordPress')
@@ -134,6 +153,29 @@ class WooProductResource extends Resource
                     ->color('gray')
                     ->url(fn (WooProduct $record) => $record->adminUrl(), shouldOpenInNewTab: true),
             ]);
+    }
+
+    private const WITHOUT_EAN_HELP = 'Voor producten die bewust geen EAN hebben. Ze worden gekoppeld op SKU, blijven "Leverbaar" en verdwijnen uit "Geen EAN". Alleen producten met status "Geen EAN" worden gekoppeld. Er wordt niets in de webshop veranderd.';
+
+    private static function reasonField(): Radio
+    {
+        return Radio::make('reason')
+            ->label('Reden')
+            ->required()
+            ->options(Product::NO_EAN_REASONS)
+            ->descriptions([
+                'bundle' => 'Bijvoorbeeld een thuiswerkset: de prijs stel je zelf in.',
+                'brand_without_ean' => 'Bijvoorbeeld Astrogate of eShare.',
+                'phase_out' => 'Komt meteen onder Producten → "Uitfaseren?"; daar kies je Uitfaseren of Archiveren.',
+            ]);
+    }
+
+    /** @param list<int> $wooIds */
+    public static function linkWithoutEan(array $wooIds, string $reason): void
+    {
+        $summary = JobRun::track('shop.link_without_ean', 'Koppelen zonder EAN', fn (JobRun $run) => ShopCatalog::linkWithoutEan($wooIds, $reason, $run));
+
+        Notification::make()->title($summary)->success()->send();
     }
 
     /** @param list<int> $wooIds */

@@ -22,8 +22,15 @@ class Product extends Model
 
     protected $guarded = [];
 
+    /** Why a shop product is linked without EAN. Such products keep the availability "Leverbaar". */
+    public const NO_EAN_REASONS = [
+        'bundle' => 'Samengesteld product',
+        'brand_without_ean' => 'Merk zonder EAN',
+        'phase_out' => 'Uitfaseren',
+    ];
+
     /** Sync bookkeeping and the daily availability are no product changes worth a history line. */
-    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at', 'unavailable_since', 'seo_score', 'seo_checks', 'supplier_eans'];
+    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at', 'unavailable_since', 'seo_score', 'seo_checks', 'supplier_eans', 'margin_check', 'margin_low_since'];
 
     /** Content fields: a change makes the content a concept again until it is published. */
     public const CONTENT_FIELDS = ['name', 'short_description', 'description', 'images', 'specifications', 'categories', 'seo_title', 'seo_description', 'focus_keyword', 'upsell_ids'];
@@ -57,6 +64,8 @@ class Product extends Model
             'lifecycle_changed_at' => 'datetime',
             'unavailable_since' => 'date',
             'phase_out_proposed_at' => 'datetime',
+            'margin_check' => 'array',
+            'margin_low_since' => 'datetime',
             'upsell_ids' => 'array',
             'seo_checks' => 'array',
             'supplier_eans' => 'array',

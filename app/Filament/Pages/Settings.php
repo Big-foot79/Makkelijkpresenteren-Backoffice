@@ -145,11 +145,11 @@ class Settings extends Page
                             ->helperText('De AI krijgt tot 5 SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven (hersteld uit de oude site), eerst van hetzelfde merk of dezelfde categorie.')
                             ->columnSpanFull(),
                     ]),
-                Section::make('Offertes')
+                Section::make('Marge')
                     ->collapsible()
                     ->schema([
                         TextInput::make('quote.min_margin')->label('Minimummarge')->numeric()->suffix('%')->minValue(0)->maxValue(80)
-                            ->helperText('Bij een offerteregel met minder marge (op de bid of de verwachte inkoop) kleurt de marge rood. Het blokkeert niets.'),
+                            ->helperText('Webshop: elke nacht en na het inlezen van een prijslijst komt elk product onder deze marge in de taak "Prijsafwijking" en onder Producten → "Marge te laag". Gerekend met de afgesproken inkoop (bid, prijslijst, adviesprijs min merkkorting), niet met distributeursprijzen. Offertes: een regel met minder marge kleurt rood. Het blokkeert niets.'),
                     ]),
                 Section::make('Mailbox (Microsoft 365)')
                     ->description('Een gedeelde mailbox waarin bids, quotes en assortimentslijsten binnenkomen. Alleen lezen. Instellen: zie docs/BIDS.md (app-registratie, in Exchange alleen leesrecht op deze ene mailbox). Testen en ophalen onder Werk → Postvak.')

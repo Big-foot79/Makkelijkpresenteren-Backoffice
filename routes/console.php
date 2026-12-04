@@ -2,6 +2,7 @@
 
 use App\Inbox\GraphMailbox;
 use App\Jobs\CheckLifecycle;
+use App\Jobs\CheckMargins;
 use App\Jobs\FetchMailbox;
 use App\Jobs\ImportSupplierFeed;
 use App\Jobs\RefreshShopProducts;
@@ -86,6 +87,12 @@ Schedule::job(new CheckLifecycle)
     ->dailyAt('04:00')
     ->timezone('Europe/Amsterdam')
     ->name('lifecycle check');
+
+// After the night's imports and the shop sync: products below the minimum margin (agreed purchase prices only).
+Schedule::job(new CheckMargins)
+    ->dailyAt('04:15')
+    ->timezone('Europe/Amsterdam')
+    ->name('margin check');
 
 // Phase 5: the backoffice mailbox (Microsoft 365), every 10 minutes once it is set up.
 Schedule::job(new FetchMailbox)

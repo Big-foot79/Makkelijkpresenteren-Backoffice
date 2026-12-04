@@ -395,4 +395,42 @@ class ShopTest extends TestCase
         $this->assertSame('4006381333931', $updates[102]['global_unique_id']); // was only in an attribute
         $this->assertArrayNotHasKey('global_unique_id', $updates[101]);      // already in the GTIN field
     }
+
+    public function test_a_shop_product_without_ean_on_purpose_is_linked_and_stays_available(): void
+    {
+        $this->refreshAndLink();
+        $woo = WooProduct::where('sku', 'KABEL')->sole();
+        $this->assertSame('no_ean', $woo->match_status);
+
+        $this->actingAs(User::factory()->create());
+        Livewire::test(ListWooProducts::class)->callTableAction('link_without_ean', $woo, ['reason' => 'brand_without_ean'])->assertHasNoTableActionErrors();
+
+        $product = Product::where('woo_id', 103)->sole();
+        $this->assertNull($product->ean);
+        $this->assertSame('brand_without_ean', $product->no_ean_reason);
+        $this->assertSame('available', $product->availability);
+        $this->assertSame('linked', $woo->fresh()->match_status);
+
+        // No distributor knows it: the sync leaves "Leverbaar" alone, and a new fetch keeps it linked.
+        (new SyncShopProducts)->handle(app(ShopSync::class));
+        $this->assertSame('available', $product->fresh()->availability);
+        $this->refreshAndLink();
+        $this->assertSame('linked', $woo->fresh()->match_status);
+        $this->assertSame(1, Product::where('woo_id', 103)->count());
+
+        $this->get(ProductResource::getUrl('view', ['record' => $product]))->assertOk()->assertSee('Bewust zonder EAN: Merk zonder EAN');
+    }
+
+    public function test_linking_without_ean_to_phase_out_proposes_phasing_out(): void
+    {
+        $this->refreshAndLink();
+        $this->actingAs(User::factory()->create());
+        Livewire::test(ListWooProducts::class)
+            ->callTableBulkAction('link_without_ean', WooProduct::where('sku', 'KABEL')->get(), ['reason' => 'phase_out']);
+
+        $product = Product::where('woo_id', 103)->sole();
+        $this->assertNotNull($product->phase_out_proposed_at);
+        $this->assertSame('Gekoppeld zonder EAN om uit te faseren', $product->phase_out_reason);
+        $this->assertSame('1 producten voorgesteld om uit te faseren', Task::where('kind', TaskKind::Approval)->where('data->type', 'lifecycle')->sole()->title);
+    }
 }

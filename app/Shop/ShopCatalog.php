@@ -124,6 +124,59 @@ class ShopCatalog
         return (new self)->link($run, $accepted->pluck('woo_id')->all());
     }
 
+    /**
+     * Link shop products that have no EAN on purpose (a bundle, a brand without EANs, or something to
+     * phase out). They get the availability "Leverbaar"; with "phase_out" they are proposed for phasing out.
+     *
+     * @param  list<int>  $wooIds
+     */
+    public static function linkWithoutEan(array $wooIds, string $reason, JobRun $run): string
+    {
+        if (! array_key_exists($reason, Product::NO_EAN_REASONS)) {
+            throw new \InvalidArgumentException("Onbekende reden: {$reason}");
+        }
+
+        $linked = 0;
+
+        WooProduct::query()->whereIn('woo_id', $wooIds)->where('match_status', 'no_ean')->whereNull('product_id')
+            ->get()
+            ->each(function (WooProduct $woo) use ($reason, $run, &$linked) {
+                DB::transaction(function () use ($woo, $reason, $run, &$linked) {
+                    $product = Product::create([
+                        'ean' => null,
+                        'no_ean_reason' => $reason,
+                        'woo_id' => $woo->woo_id,
+                        'sku' => $woo->sku,
+                        'name' => $woo->name ?: ($woo->sku ?: 'Webshopproduct '.$woo->woo_id),
+                        'brand' => Brands::canonical($woo->brand),
+                        'status' => $woo->status ?? 'draft',
+                        'webshop_price' => $woo->regular_price,
+                        'sale_price' => $woo->sale_price,
+                        'availability' => 'available',
+                        'availability_updated_at' => now(),
+                    ]);
+
+                    if ($reason === 'phase_out') {
+                        $product->forceFill(['phase_out_proposed_at' => now(), 'phase_out_reason' => 'Gekoppeld zonder EAN om uit te faseren'])->saveQuietly();
+                    }
+
+                    $woo->update(['product_id' => $product->id, 'match_status' => 'linked']);
+                    $run->info(($woo->sku ?: $woo->name).': gekoppeld zonder EAN ('.Product::NO_EAN_REASONS[$reason].')');
+                    $linked++;
+                });
+            });
+
+        $report = self::classify();
+        $connection = ShopConnection::current();
+        $connection?->update(['last_report' => array_merge($connection->last_report ?? [], $report)]);
+
+        if ($reason === 'phase_out' && $linked > 0) {
+            app(Lifecycle::class)->summaryTask();
+        }
+
+        return "{$linked} producten zonder EAN gekoppeld (".Product::NO_EAN_REASONS[$reason].')';
+    }
+
     /** @param list<array> $rows */
     private function store(array $rows): void
     {

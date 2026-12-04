@@ -2,6 +2,7 @@
 
 namespace App\Pricing;
 
+use App\Jobs\CheckMargins;
 use App\Models\JobRun;
 use App\Models\PriceList;
 use App\Support\Brands;
@@ -267,6 +268,9 @@ class PriceListImporter
                 $run->info("Oudere lijst {$old->name} geldt niet meer (vervangen door deze)");
             }
         }
+
+        // New prices: check the margins again (after this run, on the queue).
+        CheckMargins::dispatch();
 
         return sprintf('%d regels ingelezen, waarvan %d zonder EAN', count($rows), $withoutEan);
     }
