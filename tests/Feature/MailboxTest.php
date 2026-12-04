@@ -68,8 +68,8 @@ class MailboxTest extends TestCase
         (new FetchMailbox)->handle(app(MailFetcher::class));   // again: no duplicates
 
         $this->assertSame(3, InboundMail::count());
-        $this->assertSame('3 nieuwe berichten', JobRun::where('type', 'mail.fetch')->oldest('id')->value('summary'));
-        $this->assertSame('0 nieuwe berichten', JobRun::where('type', 'mail.fetch')->latest('id')->value('summary'));
+        // Only the run that found something is kept; "0 new messages" does not clutter Runs.
+        $this->assertSame(['3 nieuwe berichten'], JobRun::where('type', 'mail.fetch')->pluck('summary')->all());
 
         $quote = InboundMail::where('internet_message_id', '<q1@also>')->sole();
         $this->assertSame('bid_quote', $quote->kind);

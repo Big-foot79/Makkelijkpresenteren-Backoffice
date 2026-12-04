@@ -59,6 +59,9 @@ class ViewProduct extends ViewRecord
                             ->label('EAN')
                             ->fontFamily('mono')
                             ->copyable()
+                            ->helperText(fn (Product $record) => $record->supplier_eans
+                                ? 'Bij leveranciers ook als: '.implode(', ', $record->supplier_eans).' (zelfde artikelnummer en merk)'
+                                : null)
                             ->placeholder('—')
                             ->url(fn (Product $record) => $record->ean ? SupplierItemResource::getUrl('index', ['tableSearch' => $record->ean]) : null)
                             ->helperText('Klik voor alle leveranciersartikelen met deze EAN.'),
@@ -211,9 +214,7 @@ class ViewProduct extends ViewRecord
                         TextEntry::make('availability')
                             ->label('Beschikbaarheid')
                             // Calculated now, so it always matches the lines below; the sync stores it for the shop.
-                            ->state(fn (Product $record) => $record->ean
-                                ? (app(StockAvailability::class)->forEans([$record->ean])->get($record->ean)['status'] ?? 'unknown')
-                                : 'unknown')
+                            ->state(fn (Product $record) => app(StockAvailability::class)->forProduct($record)['status'] ?? 'unknown')
                             ->badge()
                             ->formatStateUsing(fn (?string $state) => StockAvailability::STATUS_LABELS[$state] ?? 'Onbekend')
                             ->color(fn (?string $state) => ProductResource::AVAILABILITY_COLORS[$state] ?? 'gray')
@@ -279,11 +280,11 @@ class ViewProduct extends ViewRecord
 
     private static function supplierLines(Product $record): ?HtmlString
     {
-        if (! $record->ean) {
+        if ($record->matchEans() === []) {
             return null;
         }
 
-        $a = app(StockAvailability::class)->forEans([$record->ean])->get($record->ean);
+        $a = app(StockAvailability::class)->forProduct($record);
         $reasons = ['no_list' => 'nog geen voorraadlijst', 'stale' => 'voorraadlijst te oud', 'not_in_list' => 'niet in voorraadlijst'];
 
         $lines = collect($a['suppliers'] ?? [])->map(fn (array $s) => e($s['supplier']).' ('.e($s['sku']).'): '

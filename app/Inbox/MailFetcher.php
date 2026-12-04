@@ -19,6 +19,9 @@ class MailFetcher
 
     public function __construct(private readonly GraphMailbox $mailbox, private readonly BidMailReader $bids, private readonly RangeMailImporter $ranges, private readonly PriceMailReader $prices) {}
 
+    /** New messages in the last run; 0 means nothing happened worth keeping. */
+    public int $lastNew = 0;
+
     public function run(JobRun $run): string
     {
         // Two hours of overlap: a message is stored once (internet message id), late deliveries are not missed.
@@ -67,6 +70,7 @@ class MailFetcher
             }
         }
 
+        $this->lastNew = $new;
         $run->info("Sinds {$since->timezone('Europe/Amsterdam')->format('d-m-Y H:i')} gekeken in ".$this->mailbox->mailbox());
 
         return $new === 1 ? '1 nieuw bericht' : "{$new} nieuwe berichten";

@@ -10,6 +10,7 @@ use App\Models\ShopConnection;
 use App\Models\Task;
 use App\Models\WooProduct;
 use App\Suppliers\StockAvailability;
+use App\Suppliers\SupplierEanMatcher;
 use Illuminate\Support\Collection;
 
 /**
@@ -275,10 +276,12 @@ class ShopSync
     /** Store the current availability on each product (used by the panel, MCP and the sync). */
     private function refreshAvailability(Collection $products): void
     {
-        $availability = $this->availability->forEans($products->pluck('ean')->filter()->all());
+        // Distributors may list the same product under another EAN (same part number and brand).
+        app(SupplierEanMatcher::class)->refresh($products);
+        $availability = $this->availability->forProducts($products);
 
         foreach ($products as $product) {
-            $a = $product->ean ? $availability->get($product->ean) : null;
+            $a = $availability->get($product->id);
             $status = $a['status'] ?? 'unknown';
             $date = $a['next_date'] ?? null;
 

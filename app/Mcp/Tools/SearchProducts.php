@@ -55,12 +55,12 @@ class SearchProducts extends Tool
             ->limit($validated['limit'] ?? 20)
             ->get();
 
-        $prices = app(PurchasePrice::class)->forEans($products->pluck('ean')->filter()->all());
+        $prices = $products->mapWithKeys(fn (Product $p) => [$p->id => app(PurchasePrice::class)->forProduct($p)]);
 
         return Response::structured([
             'count' => $products->count(),
             'products' => $products->map(function (Product $p) use ($sync, $prices) {
-                $purchase = $prices->get($p->ean);
+                $purchase = $prices->get($p->id);
                 $price = $p->sale_price ?? $p->webshop_price;
 
                 return [

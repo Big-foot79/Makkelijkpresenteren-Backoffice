@@ -136,6 +136,18 @@ class PurchasePrice
         });
     }
 
+    /** Over all EANs of a product (its own and the supplier EANs): the lowest expected purchase counts. */
+    public function forProduct(?Product $product): ?array
+    {
+        if (! $product || $product->matchEans() === []) {
+            return null;
+        }
+
+        $results = $this->forEans($product->matchEans())->filter();
+
+        return $results->sortBy(fn ($r) => [$r['expected'] === null ? 1 : 0, (float) $r['expected']])->first();
+    }
+
     public function forEan(?string $ean): ?array
     {
         return $ean ? $this->forEans([$ean])->get($ean) : null;

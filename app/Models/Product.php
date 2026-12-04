@@ -23,7 +23,7 @@ class Product extends Model
     protected $guarded = [];
 
     /** Sync bookkeeping and the daily availability are no product changes worth a history line. */
-    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at', 'unavailable_since', 'seo_score', 'seo_checks'];
+    protected array $changeHistoryAlsoHidden = ['woo_synced_state', 'woo_synced_at', 'availability', 'availability_date', 'availability_updated_at', 'unavailable_since', 'seo_score', 'seo_checks', 'supplier_eans'];
 
     /** Content fields: a change makes the content a concept again until it is published. */
     public const CONTENT_FIELDS = ['name', 'short_description', 'description', 'images', 'specifications', 'categories', 'seo_title', 'seo_description', 'focus_keyword', 'upsell_ids'];
@@ -59,6 +59,7 @@ class Product extends Model
             'phase_out_proposed_at' => 'datetime',
             'upsell_ids' => 'array',
             'seo_checks' => 'array',
+            'supplier_eans' => 'array',
         ];
     }
 
@@ -94,6 +95,12 @@ class Product extends Model
     public function advices(): BelongsToMany
     {
         return $this->belongsToMany(Advice::class);
+    }
+
+    /** All EANs of this product: its own, and those under which distributors list it (same part number and brand). */
+    public function matchEans(): array
+    {
+        return array_values(array_unique(array_filter([$this->ean, ...($this->supplier_eans ?? [])])));
     }
 
     public function bidLines(): HasMany

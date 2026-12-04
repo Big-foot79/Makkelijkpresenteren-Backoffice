@@ -46,6 +46,14 @@ sync dat product over.
    bezorg-URL, API v3: Product bijgewerkt, Product aangemaakt, Product verwijderd, Bestelling aangemaakt.
 7. Pas dan **Schrijven naar de webshop** aanzetten.
 
+## Andere EAN's bij leveranciers
+
+Fabrikanten gebruiken vaak meerdere EAN's per model (per regio of verpakking). Een distributeur voert een
+product dan soms onder een andere EAN dan de shop. Bij elke sync zoekt de backoffice daarom ook op
+**artikelnummer (SKU) plus merk** en onthoudt de gevonden EAN's per product ("Bij leveranciers ook als: …" op
+het productscherm). Voorraad (de beste stand), inkoop (de laagste) en de levenscycluscontrole kijken naar alle
+EAN's van een product. Een gelijk artikelnummer van een ander merk telt niet mee.
+
 ## Waar de EAN gelezen wordt
 
 Op volgorde: het GTIN-veld (`global_unique_id`, WooCommerce 9.2+), een attribuut met de naam

@@ -2,6 +2,7 @@
 
 namespace App\Suppliers;
 
+use App\Models\Product;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,38 @@ class StockAvailability
         'backorder' => 'Op nalevering',
         'unknown' => 'Onbekend',
     ];
+
+    private const RANK = ['ample' => 4, 'limited' => 3, 'available' => 2, 'backorder' => 1, 'unknown' => 0];
+
+    /**
+     * Availability per product over all its EANs (its own and the supplier EANs): the best one counts.
+     *
+     * @param  iterable<Product>  $products
+     * @return Collection<int, array> keyed by product id
+     */
+    public function forProducts(iterable $products): Collection
+    {
+        $products = collect($products);
+        $all = $this->forEans($products->flatMap(fn ($p) => $p->matchEans())->all());
+
+        return $products->mapWithKeys(function ($p) use ($all) {
+            $results = collect($p->matchEans())->map(fn ($e) => $all->get($e))->filter();
+
+            if ($results->isEmpty()) {
+                return [$p->id => null];
+            }
+
+            $best = $results->sortByDesc(fn ($r) => [self::RANK[$r['status']] ?? 0, $r['best_quantity'] ?? 0])->first();
+
+            // Every supplier line of every EAN, so the product screen shows where the stock is.
+            return [$p->id => ['suppliers' => $results->flatMap(fn ($r) => $r['suppliers'])->values()->all()] + $best];
+        });
+    }
+
+    public function forProduct($product): ?array
+    {
+        return $this->forProducts([$product])->get($product->id);
+    }
 
     /**
      * @param  list<string>  $eans  normalised EANs

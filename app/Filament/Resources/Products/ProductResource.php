@@ -455,7 +455,7 @@ class ProductResource extends Resource
     /** Expected purchase price for a product (cached per request by the scoped service). */
     public static function purchase(Product $record): ?array
     {
-        return app(PurchasePrice::class)->forEan($record->ean);
+        return app(PurchasePrice::class)->forProduct($record);
     }
 
     /** Phase A: hidden from catalogue and search, page stays; orderable while a supplier has stock. */

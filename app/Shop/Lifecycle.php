@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\SupplierItem;
 use App\Models\Task;
+use App\Suppliers\SupplierEanMatcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -44,11 +45,14 @@ class Lifecycle
 
         Product::query()->whereNotNull('woo_id')->whereNull('lifecycle')->whereNotNull('ean')
             ->chunkById(500, function (Collection $products) use ($assumed, $days, &$proposed, &$cleared) {
-                $items = SupplierItem::query()->where('is_listed', true)->whereIn('ean', $products->pluck('ean'))
+                app(SupplierEanMatcher::class)->refresh($products);
+                $items = SupplierItem::query()->where('is_listed', true)->whereIn('ean', $products->flatMap(fn (Product $p) => $p->matchEans()))
                     ->get(['ean', 'status', 'follower_sku', 'supplier_id'])->groupBy('ean');
 
                 foreach ($products as $product) {
-                    $reason = $this->unavailableReason($items->get($product->ean, collect()), isset($assumed[$product->ean]));
+                    // All EANs of the product: a distributor may list it under another one.
+                    $productItems = collect($product->matchEans())->flatMap(fn ($e) => $items->get($e, collect()));
+                    $reason = $this->unavailableReason($productItems, collect($product->matchEans())->contains(fn ($e) => isset($assumed[$e])));
 
                     if ($reason === null) {
                         if ($product->unavailable_since || $product->phase_out_proposed_at) {
@@ -64,7 +68,7 @@ class Lifecycle
 
                     if (! $product->phase_out_proposed_at && $since->lte(today()->subDays($days))) {
                         $changes += ['phase_out_proposed_at' => now(), 'phase_out_reason' => $reason];
-                        $changes['successor_id'] = $product->successor_id ?? $this->successorFromSupplier($items->get($product->ean, collect()));
+                        $changes['successor_id'] = $product->successor_id ?? $this->successorFromSupplier($productItems);
                         $proposed++;
                     }
 

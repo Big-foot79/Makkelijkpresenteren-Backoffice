@@ -45,7 +45,7 @@ class QuoteLine extends Model
             return ['price' => (float) $bid->unit_price, 'source' => 'bid '.$bid->bid->number];
         }
 
-        $expected = app(PurchasePrice::class)->forEan($product->ean)['expected'] ?? null;
+        $expected = app(PurchasePrice::class)->forProduct($product)['expected'] ?? null;
 
         return ['price' => $expected !== null ? (float) $expected : null, 'source' => $expected !== null ? 'verwachte inkoop' : 'inkoop onbekend'];
     }
