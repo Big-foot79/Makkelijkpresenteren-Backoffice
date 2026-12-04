@@ -8,7 +8,7 @@
 | **5b** ✓ | Bids inlezen (de bid staat als tekst in de mail, bij ALSO en TD Synnex gelijk): de Sales Quote van ALSO (en TD Synnex) uitlezen tot een bid: quotenummer, eindklant, artikel, minimumaantal, stukprijs, geldig tot, voorwaarden. |
 | **5c** ✓ | Bids in de inkoop: een geldige bid telt mee in de verwachte inkoop en marge, voor die klant; hergebruik bij een volgende order. |
 | **5d** ✓ | Bidaanvraag vanuit een webshoporder: een concept-mail aan de fabrikant (iiyama) op naam van de klant, met de voorkeursleverancier (ALSO, of TD Synnex als ALSO geen voorraad heeft). |
-| 5e | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
+| **5e** ✓ | Kick-back: per bid wat er geclaimd kan worden (distributieprijs min bidprijs maal aantal), een maandoverzicht om te claimen. |
 | 5f | Assortimentsmails: bijlagen van fabrikanten automatisch als assortimentslijst inlezen (zie fase 4e). |
 | 5g | Offertes met extra korting via een WooCommerce-coupon voor deze klant en deze producten. |
 
@@ -124,3 +124,23 @@ komt een taak **"Bid QT… ontvangen: order … bestellen bij ALSO"**. Dezelfde 
 
 Mail die binnenkwam voordat de lezer bestond, of die niet vanzelf herkend werd: Postvak → **Bid uitlezen**.
 Lukt het uitlezen niet, dan zegt de notitie bij het bericht dat, en voer je de bid met de hand in.
+
+## Kick-back (5e)
+
+Hoe ALSO en TD Synnex de maandelijkse claim willen ontvangen, is nog niet bekend. Daarom is er een
+algemene Excel met alles wat voor een claim nodig is. Willen ze een vast formaat, dan wordt de export
+daarop aangepast.
+
+1. **Besteld vastleggen.** Op de taak "Bid … ontvangen", of op de bid zelf: **Besteld**, met de datum en
+   per artikel het aantal. De bid gaat naar "Besteld" en de taak is klaar.
+2. **Overzicht.** Leveranciers → **Kick-back** toont alle bestelde bidregels die nog niet geclaimd zijn,
+   met de distributieprijs (de normale prijs bij die leverancier toen de bid binnenkwam), de bidprijs
+   en de kick-back per stuk en totaal. Bovenaan staat het openstaande bedrag per leverancier.
+3. **Claimen.** Filter op leverancier en maand, selecteer alles en kies **Excel downloaden**. Kolommen:
+   leverancier, quotenummer, eindklant, onze order, besteld op, fabrikant, artikelnummer, EAN,
+   omschrijving, aantal, distributieprijs, bidprijs, kick-back per stuk en totaal.
+4. **Markeren.** Na het versturen: **Als geclaimd markeren**, met een referentie. Zo wordt niets dubbel
+   of vergeten geclaimd.
+
+Ontbreekt de distributieprijs (het artikel stond niet in de lijst van die leverancier), dan vul je die
+in bij de bid; het overzicht waarschuwt ervoor.

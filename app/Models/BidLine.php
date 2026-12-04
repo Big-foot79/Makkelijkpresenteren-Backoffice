@@ -12,7 +12,7 @@ class BidLine extends Model
 
     protected function casts(): array
     {
-        return ['unit_price' => 'decimal:2', 'distributor_price' => 'decimal:2'];
+        return ['unit_price' => 'decimal:2', 'distributor_price' => 'decimal:2', 'ordered_at' => 'date', 'claimed_at' => 'datetime'];
     }
 
     public function bid(): BelongsTo
@@ -42,6 +42,12 @@ class BidLine extends Model
                 $line->distributor_price = SupplierItem::query()->where('supplier_id', $supplierId)->where('ean', $line->ean)->value('net_price');
             }
         });
+    }
+
+    /** Total kick-back for what was ordered. */
+    public function kickBackTotal(): ?float
+    {
+        return $this->kickBack() !== null && $this->quantity_ordered ? round($this->kickBack() * $this->quantity_ordered, 2) : null;
     }
 
     /** Kick-back per piece: normal distributor price minus bid price. */

@@ -118,7 +118,7 @@ class BidResource extends Resource
                 SelectFilter::make('status')->label('Status')->options(Bid::STATUSES)->default('active'),
                 SelectFilter::make('supplier_id')->label('Leverancier')->options(fn () => Supplier::query()->orderBy('name')->pluck('name', 'id')),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([BidActions::ordered(), EditAction::make()]);
     }
 
     public static function getPages(): array
