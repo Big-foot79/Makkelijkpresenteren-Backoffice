@@ -4,6 +4,7 @@ namespace App\Suppliers;
 
 use App\Models\Supplier;
 use App\Suppliers\Feeds\AlsoFeed;
+use App\Suppliers\Feeds\AudiobizzFeed;
 use App\Suppliers\Feeds\CopacoFeed;
 use App\Suppliers\Feeds\Feed;
 use App\Suppliers\Feeds\TdSynnexFeed;
@@ -18,6 +19,7 @@ class FeedRegistry
         'also' => AlsoFeed::class,
         'travion' => TravionFeed::class,
         'copaco' => CopacoFeed::class,
+        'audiobizz' => AudiobizzFeed::class,
     ];
 
     public function for(Supplier $supplier): Feed

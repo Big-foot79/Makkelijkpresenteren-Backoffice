@@ -49,7 +49,7 @@ class SupplierActions
             ->label('Bestanden')
             ->icon(Heroicon::OutlinedFolderOpen)
             ->color('gray')
-            ->visible(fn () => auth()->user()?->isAdmin())
+            ->visible(fn (Supplier $record) => auth()->user()?->isAdmin() && $record->protocol !== 'http')
             ->modalHeading(fn (Supplier $record) => "Bestanden bij {$record->name}")
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Sluiten')
@@ -80,6 +80,18 @@ class SupplierActions
             ->color('gray')
             ->action(function (Supplier $record) {
                 try {
+                    if ($record->protocol === 'http') {
+                        // A link has no file list: fetch it once (can take minutes) and count the articles.
+                        $feed = $record->feed();
+                        $path = $feed->download();
+                        $count = iterator_count($feed::articles($path));
+                        @unlink($path);
+
+                        Notification::make()->title('Verbinding gelukt')->body("{$count} artikelen in de prijslijst.")->success()->send();
+
+                        return;
+                    }
+
                     $files = (new RemoteFiles($record))->listing();
 
                     Notification::make()

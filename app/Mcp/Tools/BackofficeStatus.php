@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ShopConnection;
 use App\Models\Supplier;
 use App\Models\Task;
+use App\Suppliers\StockAvailability;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Request;
@@ -52,7 +53,7 @@ class BackofficeStatus extends Tool
                 'code' => $s->code,
                 'active' => $s->is_active,
                 'stock_as_of' => $s->stock_as_of?->toIso8601String(),
-                'stock_counts_on_site' => ! $s->stockIsStale(),
+                'stock_counts_on_site' => ! $s->stockIsStale() && ! in_array($s->code, StockAvailability::NOT_ON_SITE, true),
                 'catalog_imported_at' => $s->catalog_imported_at?->toIso8601String(),
                 'listed_items' => $s->items()->where('is_listed', true)->count(),
             ])->all(),

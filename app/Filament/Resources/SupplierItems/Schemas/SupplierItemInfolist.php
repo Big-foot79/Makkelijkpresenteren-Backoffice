@@ -144,6 +144,7 @@ class SupplierItemInfolist
             $s['quantity'],
             match ($s['reason']) {
                 'no_list' => ' <span class="text-gray-500">(nog geen voorraadlijst ingelezen)</span>',
+                'snapshot' => ' <span class="text-gray-500">(maandelijkse lijst, telt niet mee)</span>',
                 'stale' => ' <span class="text-gray-500">(lijst te oud, telt niet)</span>',
                 'not_in_list' => ' <span class="text-gray-500">(niet in de voorraadlijst)</span>',
                 default => '',

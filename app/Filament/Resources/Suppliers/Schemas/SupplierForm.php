@@ -20,6 +20,7 @@ class SupplierForm
         'also' => 'cron_catalog, cron_stock, catalog_file, stock_file',
         'travion' => 'cron_full, file_pattern (regex)',
         'copaco' => 'cron_full, file, skip_lines',
+        'audiobizz' => 'cron_full (standaard de 1e van de maand om 04:00)',
     ];
 
     public static function configure(Schema $schema): Schema
@@ -40,19 +41,21 @@ class SupplierForm
                     ->schema([
                         Select::make('protocol')
                             ->label('Protocol')
-                            ->options(['ftp' => 'FTP', 'sftp' => 'SFTP', 'local' => 'Lokale map (test)'])
+                            ->options(['ftp' => 'FTP', 'sftp' => 'SFTP', 'http' => 'Link (HTTPS)', 'local' => 'Lokale map (test)'])
                             ->live()
                             ->required(),
-                        TextInput::make('host')->label('Server'),
-                        TextInput::make('port')->label('Poort')->numeric()->placeholder('21 / 22'),
-                        TextInput::make('username')->label('Gebruikersnaam'),
+                        TextInput::make('host')->label('Server')->hidden(fn (Get $get) => $get('protocol') === 'http'),
+                        TextInput::make('port')->label('Poort')->numeric()->placeholder('21 / 22')->hidden(fn (Get $get) => $get('protocol') === 'http'),
+                        TextInput::make('username')->label('Gebruikersnaam')->hidden(fn (Get $get) => $get('protocol') === 'http'),
                         TextInput::make('password')
-                            ->label('Wachtwoord')
+                            ->label(fn (Get $get) => $get('protocol') === 'http' ? 'Link met sleutel' : 'Wachtwoord')
                             ->password()
                             ->revealable()
                             ->dehydrated(fn (?string $state) => filled($state))
                             ->placeholder(fn (?Supplier $record) => filled($record?->password) ? 'Ingesteld (leeg laten om te houden)' : null)
-                            ->helperText('Versleuteld opgeslagen. Bij SFTP met sleutel alleen nodig als de server ook een wachtwoord vraagt.'),
+                            ->helperText(fn (Get $get) => $get('protocol') === 'http'
+                                ? 'De volledige link (https://…) inclusief sleutel. Versleuteld opgeslagen en nergens getoond.'
+                                : 'Versleuteld opgeslagen. Bij SFTP met sleutel alleen nodig als de server ook een wachtwoord vraagt.'),
                         Textarea::make('private_key')
                             ->label('Private key (SFTP)')
                             ->rows(4)
@@ -68,7 +71,7 @@ class SupplierForm
                             ->visible(fn (Get $get) => $get('protocol') === 'sftp')
                             ->dehydrated(fn (?string $state) => filled($state))
                             ->placeholder(fn (?Supplier $record) => filled($record?->passphrase) ? 'Ingesteld (leeg laten om te houden)' : null),
-                        TextInput::make('root')->label('Map')->placeholder('/'),
+                        TextInput::make('root')->label('Map')->placeholder('/')->hidden(fn (Get $get) => $get('protocol') === 'http'),
                     ]),
                 Section::make('Instellingen')
                     ->columnSpanFull()

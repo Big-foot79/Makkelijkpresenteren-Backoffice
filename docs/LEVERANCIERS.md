@@ -170,6 +170,31 @@ Eén bestand `/114116/out/Copaco_prijslijst_114116.csv`, `,`-gescheiden, de eers
 Geen adviesprijs. Let op: Copaco bestelt niet op EAN, dus het Copaco-artikelnummer of fabrikantnummer moet
 bewaard blijven voor de bestelkoppeling.
 
+## Audiobizz
+
+Een XML-prijslijst achter een link met sleutel (geen FTP). De link is traag, dus de backoffice
+leest hem **één keer per maand** in (de 1e om 04:00, aan te passen met `cron_full`).
+
+**Instellen:** Leveranciers → Audiobizz → Verbinding: protocol "Link (HTTPS)", bij **Link met sleutel**
+de volledige link (`https://audiobizz.eu/export/…?key=…`). Die wordt versleuteld opgeslagen en nergens
+getoond. Zet de leverancier daarna op Actief. Verbinding testen haalt de lijst één keer op en telt
+de artikelen (kan een paar minuten duren).
+
+| XML-veld | Wordt |
+|---|---|
+| Artikelnr | artikelnummer bij Audiobizz |
+| Omschrijving, Merk, Artikelgroep | omschrijving, merk, categorie ("Stock Clearance" is geen merk) |
+| Inkoopprijs | inkoopprijs: Nettoprijs min Extrakorting, wat jullie echt betalen |
+| Verkoopadvies | adviesprijs (bij ongeveer 1 op 5 artikelen ingevuld) |
+| EANofBarcode | EAN, alleen als het een echte EAN is (soms staat er een artikelcode) |
+| Fabrikantcode | fabrikantnummer; ontbreekt de EAN, dan zoekt de backoffice hem daarmee bij de andere leveranciers |
+| Voorraad, Verwacht | voorraad en verwachte datum ("31/12/2099" = onbekend) |
+| EOL, OpIsOp | status "eol" (OpIsOp = op is op) |
+
+De voorraad van Audiobizz is een maandelijkse momentopname: hij staat bij het artikel, maar telt
+**nooit** mee voor de beschikbaarheid op de site. De prijzen tellen wel mee als distributeursprijs
+(verwachte inkoop), net als bij de andere distributeurs, en straks voor Odoo.
+
 ## Lessen uit de oude workflows
 
 1. **Eerst wissen, dan vullen.** De oude workflows legen eerst de tabel en lezen daarna in. Mislukt de download,

@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\DB;
  */
 class StockAvailability
 {
+    /** Suppliers whose stock is only a monthly snapshot (Audiobizz): shown, but never on the site. */
+    public const NOT_ON_SITE = ['audiobizz'];
+
     public const STATUS_LABELS = [
         'ample' => 'Ruim op voorraad',
         'limited' => 'Beperkt op voorraad',
@@ -116,9 +119,10 @@ class StockAvailability
                     'quantity' => (int) $line->quantity,
                     'next_date' => $line->next_date ? substr($line->next_date, 0, 10) : null,
                     'stock_as_of' => $asOf?->toIso8601String(),
-                    'counts' => $fresh && $line->stock_lines > 0,
-                    // Why a supplier does not count: no stock list yet, list too old, or item not in it.
+                    'counts' => $fresh && $line->stock_lines > 0 && ! in_array($line->supplier_code, self::NOT_ON_SITE, true),
+                    // Why a supplier does not count: monthly snapshot, no stock list yet, list too old, or item not in it.
                     'reason' => match (true) {
+                        in_array($line->supplier_code, self::NOT_ON_SITE, true) => 'snapshot',
                         $asOf === null => 'no_list',
                         ! $fresh => 'stale',
                         $line->stock_lines == 0 => 'not_in_list',

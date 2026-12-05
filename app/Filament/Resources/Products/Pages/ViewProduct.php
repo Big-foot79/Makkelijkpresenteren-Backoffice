@@ -295,7 +295,7 @@ class ViewProduct extends ViewRecord
         }
 
         $a = app(StockAvailability::class)->forProduct($record);
-        $reasons = ['no_list' => 'nog geen voorraadlijst', 'stale' => 'voorraadlijst te oud', 'not_in_list' => 'niet in voorraadlijst'];
+        $reasons = ['snapshot' => 'maandelijkse lijst, telt niet mee', 'no_list' => 'nog geen voorraadlijst', 'stale' => 'voorraadlijst te oud', 'not_in_list' => 'niet in voorraadlijst'];
 
         $lines = collect($a['suppliers'] ?? [])->map(fn (array $s) => e($s['supplier']).' ('.e($s['sku']).'): '
             .($s['counts'] ? '<b>'.$s['quantity'].'</b>'.($s['next_date'] ? ', verwacht '.e($s['next_date']) : '') : '<span class="text-gray-500">'.($reasons[$s['reason']] ?? '—').'</span>'));
