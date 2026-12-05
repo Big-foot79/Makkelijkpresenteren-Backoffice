@@ -1,0 +1,209 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\OdooExports\Pages\EditOdooExport;
+use App\Filament\Resources\OdooExports\Pages\ListOdooExports;
+use App\Filament\Resources\SupplierItems\Pages\ListSupplierItems;
+use App\Jobs\WriteToOdoo;
+use App\Models\JobRun;
+use App\Models\OdooCategory;
+use App\Models\OdooExport;
+use App\Models\OdooVariant;
+use App\Models\Product;
+use App\Models\Setting;
+use App\Models\Supplier;
+use App\Models\SupplierItem;
+use App\Models\User;
+use App\Odoo\OdooProposal;
+use App\Odoo\OdooWriter;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+use Tests\Support\FakeOdoo;
+use Tests\TestCase;
+
+/** Phase 7e: "Naar Odoo" proposals and writing them (trial and real) against a fake Odoo. Fictional data. */
+class OdooWriteTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private FakeOdoo $odoo;
+
+    private Supplier $supplier;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Setting::write('odoo.url', 'https://odoo.example.test');
+        Setting::write('odoo.api_key', 'test-key', true);
+        Setting::write('odoo.company_id', '1');
+        OdooCategory::create(['odoo_id' => 42, 'name' => 'Video / Signage / Display']);
+        $this->odoo = (new FakeOdoo)->fake();
+        $this->supplier = Supplier::create(['name' => 'Distri', 'code' => 'distri', 'is_active' => true]);
+    }
+
+    private function item(string $ean, string $mpn, float $net, ?float $msrp = null): SupplierItem
+    {
+        return SupplierItem::create(['supplier_id' => $this->supplier->id, 'sku' => 'D-'.$mpn, 'ean' => $ean, 'mpn' => $mpn, 'brand' => 'Voorbeeld', 'net_price' => $net, 'msrp' => $msrp, 'is_listed' => true]);
+    }
+
+    private function write(OdooExport $export, bool $trial): string
+    {
+        return JobRun::track('odoo.write', 'test', fn (JobRun $run) => OdooWriter::run($run, [$export->fresh()], $trial));
+    }
+
+    public function test_a_proposal_uses_the_advice_price_or_cost_plus_thirty_percent(): void
+    {
+        $withAdvice = app(OdooProposal::class)->forSupplierItem($this->item('4900000000028', 'VB-10', 100, 150));
+        $this->assertEquals(100, $withAdvice->cost_price);
+        $this->assertEquals(150, $withAdvice->sales_price);
+        $this->assertSame('Adviesprijs', $withAdvice->price_source);
+
+        $without = app(OdooProposal::class)->forSupplierItem($this->item('4900000000035', 'VB-20', 200));
+        $this->assertEquals(260, $without->sales_price);
+        $this->assertSame('Kostprijs + 30%', $without->price_source);
+        $this->assertSame('Voorbeeld - VB-20 -', $without->templateName());
+        $this->assertSame('draft', $without->status, 'no category yet');
+        $this->assertSame(['categorie'], $without->missing());
+    }
+
+    public function test_trial_run_writes_nothing(): void
+    {
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000035', 'VB-20', 200));
+        $export->update(['odoo_category_id' => 42, 'extra' => 'Muurbeugel', 'status' => 'ready']);
+
+        $summary = $this->write($export, trial: true);
+
+        $this->assertSame('Proefrun: 1 gelukt, 0 niet', $summary);
+        $this->assertSame([], $this->odoo->writes());
+        $this->assertStringContainsString('zou aanmaken: nieuw product "Voorbeeld - VB-20 - Muurbeugel -"', $export->fresh()->message);
+        $this->assertSame('ready', $export->fresh()->status);
+    }
+
+    public function test_real_write_needs_the_switch(): void
+    {
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000035', 'VB-20', 200));
+        $export->update(['odoo_category_id' => 42, 'status' => 'ready']);
+
+        $this->write($export, trial: false);
+
+        $this->assertSame('failed', $export->fresh()->status);
+        $this->assertStringContainsString('Schrijven naar Odoo staat uit', $export->fresh()->message);
+        $this->assertSame([], $this->odoo->writes());
+    }
+
+    public function test_a_new_single_product(): void
+    {
+        Setting::write('odoo.write', '1');
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000035', 'VB-20', 200));
+        $export->update(['odoo_category_id' => 42, 'extra' => 'Muurbeugel', 'status' => 'ready']);
+
+        $this->write($export, trial: false);
+
+        $export->refresh();
+        $this->assertSame('done', $export->status, (string) $export->message);
+        $template = collect($this->odoo->db['product.template'])->firstWhere('name', 'Voorbeeld - VB-20 - Muurbeugel -');
+        $this->assertEquals(260, $template['list_price']);
+        $this->assertSame(42, $template['categ_id']);
+        $this->assertSame([[6, 0, [86]]], $template['product_tag_ids'], 'existing brand tag reused');
+        $variant = $this->odoo->db['product.product'][$export->odoo_variant_id];
+        $this->assertSame('4900000000035', $variant['barcode']);
+        $this->assertEquals(200, $variant['standard_price']);
+    }
+
+    public function test_a_new_variant_in_an_existing_series_like_the_bz35l(): void
+    {
+        Setting::write('odoo.write', '1');
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000042', '65VX35', 900, 1300));
+        $export->update(['odoo_template_id' => 617, 'status' => 'ready']);
+        $this->assertSame('variant', $export->plannedAction());
+
+        $this->write($export, trial: false);
+
+        $export->refresh();
+        $this->assertSame('done', $export->status, (string) $export->message);
+        $this->assertContains($export->model, array_column($this->odoo->db['product.attribute.value'], 'name'));
+        $variant = $this->odoo->db['product.product'][$export->odoo_variant_id];
+        $this->assertSame(617, $variant['product_tmpl_id']);
+        $this->assertSame('4900000000042', $variant['barcode']);
+        $ptav = $this->odoo->db['product.template.attribute.value'][$variant['product_template_attribute_value_ids'][0]];
+        $this->assertEquals(1300, $ptav['price_extra'], 'series price 0 + extra');
+        // The existing variant is untouched.
+        $this->assertSame('4900000000011', $this->odoo->db['product.product'][6736]['barcode']);
+    }
+
+    public function test_a_new_series_gets_the_uitvoering_attribute_and_tags(): void
+    {
+        Setting::write('odoo.write', '1');
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000059', '43ZX10', 400, 600));
+        $export->update(['series' => 'ZX10 Series', 'odoo_category_id' => 42, 'status' => 'ready']);
+
+        $this->write($export, trial: false);
+
+        $export->refresh();
+        $this->assertSame('done', $export->status, (string) $export->message);
+        $template = collect($this->odoo->db['product.template'])->firstWhere('name', 'Voorbeeld - ZX10 Series -');
+        $this->assertEquals(0, $template['list_price']);
+        $this->assertContains('ZX10', array_column($this->odoo->db['product.tag'], 'name'));
+        $this->assertSame('Voorbeeld - ZX10 Series - (43ZX10)', $export->displayName());
+    }
+
+    public function test_refuses_to_add_an_attribute_to_a_product_without_series(): void
+    {
+        Setting::write('odoo.write', '1');
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000066', 'X-1', 50));
+        $export->update(['odoo_template_id' => 700, 'status' => 'ready']);
+
+        $this->write($export, trial: false);
+
+        $this->assertSame('failed', $export->fresh()->status);
+        $this->assertStringContainsString('geen kenmerk Uitvoering', $export->fresh()->message);
+        $this->assertSame([], $this->odoo->writes());
+    }
+
+    public function test_an_existing_product_only_gets_its_prices(): void
+    {
+        Setting::write('odoo.write', '1');
+        OdooVariant::create(['odoo_id' => 6736, 'odoo_template_id' => 617, 'name' => 'x', 'barcode' => '4900000000011']);
+        $product = Product::create(['name' => 'Voorbeeld 85VX35', 'brand' => 'Voorbeeld', 'ean' => '4900000000011', 'sku' => '85VX35']);
+        $this->item('4900000000011', '85BZ35P', 3000, 3760);
+
+        $export = app(OdooProposal::class)->forProduct($product);
+        $this->assertSame('prices', $export->plannedAction());
+        $this->assertSame('ready', $export->status, 'no category needed for prices');
+
+        $this->write($export, trial: false);
+
+        $this->assertSame('done', $export->fresh()->status, (string) $export->fresh()->message);
+        $this->assertEquals(3000, $this->odoo->db['product.product'][6736]['standard_price']);
+        $this->assertEquals(3760, $this->odoo->db['product.template.attribute.value'][485]['price_extra']);
+        $this->assertCount(2, $this->odoo->writes(), 'only cost and price');
+    }
+
+    public function test_screens(): void
+    {
+        Queue::fake();
+        $this->actingAs($admin = User::factory()->create());
+        $item = $this->item('4900000000035', 'VB-20', 200);
+
+        Livewire::test(ListSupplierItems::class)->callTableBulkAction('to_odoo', [$item]);
+        $export = OdooExport::sole();
+
+        Livewire::test(EditOdooExport::class, ['record' => $export->getRouteKey()])
+            ->assertSee('Nieuw product: Voorbeeld - VB-20 -')
+            ->fillForm(['odoo_category_id' => 42, 'extra' => 'Muurbeugel'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame('ready', $export->fresh()->status);
+
+        Livewire::test(ListOdooExports::class)
+            ->assertTableBulkActionHidden('write')
+            ->callTableBulkAction('trial', [$export]);
+        Queue::assertPushed(WriteToOdoo::class, fn ($job) => $job->trial === true);
+
+        Setting::write('odoo.write', '1');
+        Livewire::test(ListOdooExports::class)->assertTableBulkActionVisible('write');
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SupplierItems\Tables;
 
+use App\Filament\Resources\OdooExports\ToOdooActions;
 use App\Models\FavoriteBrand;
 use App\Models\SupplierItem;
 use App\Support\Parse;
@@ -120,6 +121,9 @@ class SupplierItemsTable
                     ->color('gray')
                     ->visible(fn (SupplierItem $record) => filled($record->supplierUrl()))
                     ->url(fn (SupplierItem $record) => $record->supplierUrl(), shouldOpenInNewTab: true),
+            ])
+            ->toolbarActions([
+                ToOdooActions::supplierItems(),
             ]);
     }
 }

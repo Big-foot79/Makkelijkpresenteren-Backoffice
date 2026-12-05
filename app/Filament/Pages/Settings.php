@@ -57,6 +57,8 @@ class Settings extends Page
         'odoo.company_id' => false,
         'odoo.api_key' => true,
         'odoo.key_expires_at' => false,
+        'odoo.write' => false,
+        'odoo.storable' => false,
     ];
 
     public ?array $data = [];
@@ -76,6 +78,8 @@ class Settings extends Page
         }
 
         data_set($values, 'ai.use_examples', Setting::read('ai.use_examples', '1') === '1');
+        data_set($values, 'odoo.write', Setting::read('odoo.write', '0') === '1');
+        data_set($values, 'odoo.storable', Setting::read('odoo.storable', '1') === '1');
 
         $this->form->fill($values);
     }
@@ -180,6 +184,10 @@ class Settings extends Page
                             ->helperText('Odoo-sleutels gelden hooguit 3 maanden. Twee weken ervoor komt er een taak om een nieuwe te maken.'),
                         TextInput::make('odoo.company_id')->label('Bedrijfs-id in Odoo')->numeric()->placeholder('1')
                             ->helperText('Alleen producten van dit bedrijf (Pro-Vision AV BV = 1) en producten zonder bedrijf. Mart-Design blijft erbuiten.'),
+                        Toggle::make('odoo.write')->label('Schrijven naar Odoo')
+                            ->helperText('Uit: "Naar Odoo" doet alleen een proefrun en laat zien wat er zou gebeuren. Aan: producten en prijzen worden echt in Odoo gezet, altijd na jouw klik. De Odoo-gebruiker heeft dan schrijfrecht op producten nodig.'),
+                        Toggle::make('odoo.storable')->label('Nieuwe producten: voorraad bijhouden')
+                            ->helperText('Zet "Voorraad bijhouden" aan bij nieuwe producten in Odoo (zoals bij de Sony BZ35L).'),
                     ]),
             ]);
     }

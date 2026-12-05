@@ -87,6 +87,40 @@ class OdooClient
         } while (count($rows) === $pageSize);
     }
 
+    /** Whether writing to Odoo is switched on (Systeem → Instellingen → Odoo). Off = only trial runs. */
+    public static function canWrite(): bool
+    {
+        return Setting::read('odoo.write', '0') === '1';
+    }
+
+    /** Create one record; returns its id. */
+    public function create(string $model, array $values): int
+    {
+        $this->guardWrite();
+        $ids = $this->call($model, 'create', ['vals_list' => [$values]]);
+
+        return (int) (is_array($ids) ? $ids[0] : $ids);
+    }
+
+    public function write(string $model, array $ids, array $values): void
+    {
+        $this->guardWrite();
+        $this->call($model, 'write', ['ids' => $ids, 'vals' => $values]);
+    }
+
+    /** @return list<int> */
+    public function search(string $model, array $domain, int $limit = 0): array
+    {
+        return $this->call($model, 'search', array_filter(['domain' => $domain, 'limit' => $limit ?: null], fn ($v) => $v !== null)) ?? [];
+    }
+
+    private function guardWrite(): void
+    {
+        if (! self::canWrite()) {
+            throw new RuntimeException('Schrijven naar Odoo staat uit (Systeem → Instellingen → Odoo).');
+        }
+    }
+
     /** Number of saleable product templates the key can see. */
     public function check(): int
     {

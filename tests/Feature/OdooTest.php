@@ -11,6 +11,7 @@ use App\Jobs\FetchOdooProducts;
 use App\Mcp\Servers\BackofficeServer;
 use App\Mcp\Tools\ListOdooReport;
 use App\Models\JobRun;
+use App\Models\OdooCategory;
 use App\Models\OdooTemplate;
 use App\Models\OdooVariant;
 use App\Models\Product;
@@ -63,8 +64,10 @@ class OdooTest extends TestCase
             ['id' => 7800, 'product_tmpl_id' => [900, 'Montage - Uurtarief -'], 'display_name' => 'Montage - Uurtarief -', 'barcode' => false, 'default_code' => false, 'standard_price' => 0, 'lst_price' => 75],
         ];
 
+        Http::preventStrayRequests();
         Http::fake([
             'odoo.example.test/json/2/product.tag/search_read' => Http::response([['id' => 1, 'name' => 'VOORBEELD'], ['id' => 2, 'name' => 'VX35']]),
+            'odoo.example.test/json/2/product.category/search_read' => Http::response([['id' => 42, 'complete_name' => 'Video / Signage / Display']]),
             'odoo.example.test/json/2/product.template/search_read' => fn (Request $r) => Http::response(($r['offset'] ?? 0) === 0 ? $templates : []),
             'odoo.example.test/json/2/product.product/search_read' => fn (Request $r) => Http::response(($r['offset'] ?? 0) === 0 ? $variants : []),
             'odoo.example.test/json/2/product.template/search_count' => Http::response('4', 200, ['Content-Type' => 'application/json']),
@@ -90,6 +93,7 @@ class OdooTest extends TestCase
         $this->assertSame('supplier_ean', OdooVariant::where('odoo_id', 6737)->sole()->matched_by);
         $this->assertSame($other->id, OdooVariant::where('odoo_id', 6737)->value('product_id'));
         $this->assertSame(['VOORBEELD', 'VX35'], OdooTemplate::where('odoo_id', 617)->sole()->tags);
+        $this->assertSame('Video / Signage / Display', OdooCategory::where('odoo_id', 42)->value('name'));
         $this->assertNull(OdooVariant::where('odoo_id', 7762)->value('barcode'));
 
         Http::assertSent(fn (Request $r) => $r->hasHeader('Authorization', 'bearer test-key')

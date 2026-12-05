@@ -7,6 +7,7 @@ use App\Enrichment\ApplicationAdvisor;
 use App\Enrichment\SeoCheck;
 use App\Filament\Resources\Advices\AdviceResource;
 use App\Filament\Resources\ContentProposals\ContentProposalResource;
+use App\Filament\Resources\OdooExports\ToOdooActions;
 use App\Filament\Resources\OdooTemplates\OdooTemplateResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
@@ -394,6 +395,7 @@ class ViewProduct extends ViewRecord
             $this->adviceAction(),
             EditAction::make()->label('Bewerken'),
             ActionGroup::make([
+                ToOdooActions::product(),
                 ProductResource::phaseOutAction(),
                 ProductResource::dismissPhaseOutAction(),
                 ProductResource::archiveAction(),

@@ -55,10 +55,38 @@ Nieuwe bevindingen komen in één taak, "Odoo: N producten op te ruimen (X nieuw
 voorlopig in Odoo zelf; de nacht erna verdwijnt het uit het rapport. Hernoemen in Odoo is veilig
 voor offertes: die verwijzen naar het product, niet naar de naam.
 
-## Later in fase 7
+## Naar Odoo (fase 7e)
 
-- "Naar Odoo" per product (los van de shop): nieuwe producten als sjabloon "Merk - Serie - extra -"
-  met kenmerk Uitvoering, tags voor merk en serie, categorie per serie.
-- Kostprijs = verwachte inkoop; verkoopprijs = adviesprijs, anders kostprijs × 1,3.
-- Schakelaar "Schrijven naar Odoo", proefrun, conflicttaak bij een handmatige wijziging in Odoo.
-- Naamvoorstellen met één klik toepassen.
+Los van de shop kies je wat naar Odoo gaat: **Naar Odoo** bij een product (productscherm of
+selectie in Producten) of bij een leveranciersartikel (ook Audiobizz). Er komt een voorstel onder
+**Odoo → Naar Odoo**:
+
+- **Kostprijs** = de verwachte inkoop (prijslijst, merkkorting of distributeur).
+- **Verkoopprijs** = de adviesprijs; zonder adviesprijs kostprijs + 30% (× 1,3).
+- **Merk** en **type** komen uit het product of het artikel; de **categorie** wordt voorgesteld
+  (waar dit merk in Odoo meestal staat) en controleer je zelf.
+
+Bij **Controleren** kies je:
+
+| Keuze | Wat er in Odoo gebeurt |
+|---|---|
+| Niets (los product) | Nieuw product "Merk - Type - extra -" met verkoopprijs, barcode en kostprijs. |
+| Nieuwe serie | Nieuw product "Merk - Serie - extra -" met prijs 0 en kenmerk Uitvoering = type; de prijs staat op de uitvoering (zoals de Sony BZ35L). Tags voor merk en serie. |
+| Bestaande serie | De uitvoering wordt toegevoegd aan dat product in Odoo. |
+| (barcode staat al in Odoo) | Alleen kostprijs en verkoopprijs van dat product worden bijgewerkt. |
+
+Eerst altijd **Proefrun**: die zegt per product wat er zou gebeuren en schrijft niets. Pas met
+**Schrijven naar Odoo** aan (Systeem → Instellingen → Odoo) verschijnt **Naar Odoo schrijven**.
+
+De backoffice verwijdert nooit iets in Odoo, verplaatst geen varianten en weigert een kenmerk toe
+te voegen aan een product zonder serie: dan zou Odoo het bestaande product vervangen en verwijzen
+offertes naar een gearchiveerd product. Zo'n product maak je eerst in Odoo zelf tot serie.
+
+Voor schrijven heeft de Odoo-gebruiker van de backoffice schrijfrecht op producten nodig
+(Voorraad: Beheerder, of Verkoop: Beheerder).
+
+## Nog te doen in fase 7
+
+- Prijsverschillen bij gekoppelde producten voorstellen.
+- Naamvoorstellen uit het rapport met één klik toepassen.
+- Conflicttaak bij een handmatige wijziging in Odoo van wat de backoffice schreef.

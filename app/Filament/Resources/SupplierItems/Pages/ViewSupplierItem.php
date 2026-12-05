@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SupplierItems\Pages;
 
+use App\Filament\Resources\OdooExports\ToOdooActions;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
 use App\Models\FavoriteBrand;
 use App\Models\SupplierItem;
@@ -18,6 +19,7 @@ class ViewSupplierItem extends ViewRecord
     {
         return [
             SupplierItemResource::addToShopAction(),
+            ToOdooActions::supplierItem(),
             Action::make('favorite_brand')
                 ->label(fn (SupplierItem $record) => FavoriteBrand::isFavorite($record->brand)
                     ? $record->brand.' is favoriet'

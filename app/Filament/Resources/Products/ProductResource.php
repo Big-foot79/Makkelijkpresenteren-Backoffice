@@ -7,6 +7,7 @@ use App\Enrichment\AiWriter;
 use App\Enrichment\ApplicationAdvisor;
 use App\Enrichment\Enricher;
 use App\Enrichment\SeoCheck;
+use App\Filament\Resources\OdooExports\ToOdooActions;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\Pages\ViewProduct;
@@ -356,6 +357,7 @@ class ProductResource extends Resource
                         Notification::make()->title("{$todo->count()} producten gearchiveerd")->success()->send();
                     })
                     ->deselectRecordsAfterCompletion(),
+                ToOdooActions::products(),
                 BulkAction::make('to_advice_price')
                     ->label('Prijs naar adviesprijs')
                     ->icon(Heroicon::OutlinedArrowTrendingUp)

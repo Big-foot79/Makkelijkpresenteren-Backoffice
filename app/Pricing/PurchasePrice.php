@@ -137,6 +137,8 @@ class PurchasePrice
                 'bid' => $bid,
                 'agreed_list' => $agreedList,
                 'discount' => $discount,
+                // The advice price (manufacturer list first, else the highest a distributor gives).
+                'msrp' => $msrp,
             ]];
         });
     }

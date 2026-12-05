@@ -3,6 +3,7 @@
 namespace App\Odoo;
 
 use App\Models\JobRun;
+use App\Models\OdooCategory;
 use App\Models\OdooTemplate;
 use App\Models\OdooVariant;
 use App\Models\Product;
@@ -25,6 +26,10 @@ class OdooCatalog
         $now = now();
 
         $tags = collect($client->searchRead('product.tag', [], ['id', 'name']))->pluck('name', 'id');
+
+        foreach ($client->searchRead('product.category', [], ['id', 'complete_name']) as $c) {
+            OdooCategory::updateOrCreate(['odoo_id' => $c['id']], ['name' => (string) $c['complete_name']]);
+        }
 
         $templateIds = [];
 
