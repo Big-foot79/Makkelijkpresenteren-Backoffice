@@ -6,6 +6,7 @@ use App\Enrichment\AiClient;
 use App\Models\Setting;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -51,6 +52,11 @@ class Settings extends Page
         'mail.mailbox' => false,
         'bid.signature' => false,
         'quote.min_margin' => false,
+        'odoo.url' => false,
+        'odoo.database' => false,
+        'odoo.company_id' => false,
+        'odoo.api_key' => true,
+        'odoo.key_expires_at' => false,
     ];
 
     public ?array $data = [];
@@ -160,6 +166,20 @@ class Settings extends Page
                             ->placeholder(fn () => Setting::isSet('mail.client_secret') ? 'Ingesteld (leeg laten om te houden)' : 'De waarde, niet het geheim-id'),
                         Textarea::make('bid.signature')->label('Ondertekening bidaanvragen')->rows(4)->columnSpanFull()
                             ->placeholder("Met vriendelijke groet,\n\nmakkelijkpresenteren.nl\nPro-Vision AV"),
+                    ]),
+                Section::make('Odoo')
+                    ->description('Fase 7: de backoffice leest de Odoo-producten en koppelt ze op barcode. Er wordt nog niets naar Odoo geschreven. Maak in Odoo een aparte gebruiker met alleen leesrecht op Verkoop/Voorraad, en daar een API-sleutel (Mijn profiel → Accountbeveiliging → API-sleutel). Zie docs/ODOO.md.')
+                    ->columns(2)
+                    ->collapsible()
+                    ->schema([
+                        TextInput::make('odoo.url')->label('Adres')->url()->placeholder('https://odoo.pro-vision.nl'),
+                        TextInput::make('odoo.database')->label('Database')->placeholder('Alleen nodig bij meerdere databases'),
+                        TextInput::make('odoo.api_key')->label('API-sleutel')->password()->revealable()
+                            ->placeholder(fn () => Setting::isSet('odoo.api_key') ? 'Ingesteld (leeg laten om te houden)' : 'Wordt versleuteld opgeslagen'),
+                        DatePicker::make('odoo.key_expires_at')->label('Sleutel geldig tot')->native(false)->displayFormat('d-m-Y')
+                            ->helperText('Odoo-sleutels gelden hooguit 3 maanden. Twee weken ervoor komt er een taak om een nieuwe te maken.'),
+                        TextInput::make('odoo.company_id')->label('Bedrijfs-id in Odoo')->numeric()->placeholder('1')
+                            ->helperText('Alleen producten van dit bedrijf (Pro-Vision AV BV = 1) en producten zonder bedrijf. Mart-Design blijft erbuiten.'),
                     ]),
             ]);
     }

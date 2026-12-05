@@ -96,6 +96,12 @@ class Product extends Model
         return $this->hasOne(WooProduct::class);
     }
 
+    /** The Odoo variants with this product's barcode (read-only copy of Odoo). */
+    public function odooVariants(): HasMany
+    {
+        return $this->hasMany(OdooVariant::class);
+    }
+
     public function successor(): BelongsTo
     {
         return $this->belongsTo(self::class, 'successor_id');

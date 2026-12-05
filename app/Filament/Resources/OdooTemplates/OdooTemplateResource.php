@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Filament\Resources\OdooTemplates;
+
+use App\Filament\Resources\OdooTemplates\Pages\ListOdooTemplates;
+use App\Filament\Resources\OdooTemplates\Pages\ViewOdooTemplate;
+use App\Filament\Resources\Products\ProductResource;
+use App\Models\OdooTemplate;
+use App\Models\OdooVariant;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
+
+/** Phase 7: the Odoo products as the backoffice reads them, and the Odoo report. Read-only. */
+class OdooTemplateResource extends Resource
+{
+    protected static ?string $model = OdooTemplate::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Odoo';
+
+    protected static ?int $navigationSort = 10;
+
+    protected static ?string $modelLabel = 'Odoo-product';
+
+    protected static ?string $pluralModelLabel = 'Odoo-producten';
+
+    protected static ?string $navigationLabel = 'Odoo-rapport';
+
+    protected static ?string $slug = 'odoo';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) (OdooTemplate::query()->whereNotNull('findings_since')->count() ?: '') ?: null;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount(['variants as linked_count' => fn (Builder $q) => $q->whereNotNull('product_id')]))
+            ->defaultSort('odoo_created_at', 'desc')
+            ->columns([
+                TextColumn::make('name')->label('Naam in Odoo')->searchable()->wrap()
+                    ->description(fn (OdooTemplate $record) => $record->proposed_name ? 'Voorstel: '.$record->proposed_name : null),
+                TextColumn::make('category')->label('Categorie')->placeholder('geen')->toggleable()
+                    ->color(fn (OdooTemplate $record) => $record->category_id ? null : 'danger'),
+                TextColumn::make('findings')->label('Op te ruimen')->badge()
+                    ->formatStateUsing(fn (string $state) => OdooTemplate::FINDINGS[$state] ?? $state)
+                    ->color(fn (string $state) => $state === 'naming' ? 'gray' : 'warning'),
+                TextColumn::make('variant_count')->label('Varianten')->alignEnd()
+                    ->description(fn (OdooTemplate $record) => $record->linked_count ? "{$record->linked_count} in backoffice" : null),
+                TextColumn::make('created_by')->label('Aangemaakt door')->placeholder('—')
+                    ->description(fn (OdooTemplate $record) => $record->odoo_created_at?->timezone('Europe/Amsterdam')->format('d-m-Y')),
+                TextColumn::make('tags')->label('Tags')->badge()->color('gray')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('odoo_created_at')->label('Aangemaakt')->date('d-m-Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('finding')
+                    ->label('Bevinding')
+                    ->options(OdooTemplate::FINDINGS)
+                    ->query(fn (Builder $query, array $data) => $data['value'] ? $query->whereJsonContains('findings', $data['value']) : $query),
+                SelectFilter::make('created_by')
+                    ->label('Aangemaakt door')
+                    ->options(fn () => OdooTemplate::query()->whereNotNull('created_by')->distinct()->orderBy('created_by')->pluck('created_by', 'created_by')),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                Action::make('open_odoo')
+                    ->label('In Odoo')
+                    ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                    ->color('gray')
+                    ->url(fn (OdooTemplate $record) => OdooTemplate::odooUrl($record->odoo_id), shouldOpenInNewTab: true),
+            ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make()->columns(3)->schema([
+                TextEntry::make('name')->label('Naam in Odoo')->columnSpan(2),
+                TextEntry::make('proposed_name')->label('Voorstel')->placeholder('—')
+                    ->helperText('In de schrijfwijze "Merk - Serie/Type - extra -". Aanpassen doe je voorlopig in Odoo zelf.'),
+                TextEntry::make('category')->label('Categorie')->placeholder('geen'),
+                TextEntry::make('tags')->label('Tags')->badge()->color('gray')->placeholder('—'),
+                TextEntry::make('findings')->label('Op te ruimen')->badge()->placeholder('niets')
+                    ->formatStateUsing(fn (string $state) => OdooTemplate::FINDINGS[$state] ?? $state),
+                TextEntry::make('created_by')->label('Aangemaakt door')->placeholder('—')
+                    ->helperText(fn (OdooTemplate $record) => $record->odoo_created_at?->timezone('Europe/Amsterdam')->format('d-m-Y H:i')),
+                TextEntry::make('odoo_updated_at')->label('Laatst gewijzigd in Odoo')->dateTime('d-m-Y H:i', 'Europe/Amsterdam'),
+                TextEntry::make('fetched_at')->label('Gelezen')->dateTime('d-m-Y H:i', 'Europe/Amsterdam'),
+            ]),
+            Section::make('Varianten')->schema([
+                RepeatableEntry::make('variants')->hiddenLabel()->columns(5)->schema([
+                    TextEntry::make('name')->label('Variant')->columnSpan(2),
+                    TextEntry::make('barcode')->label('Barcode')->placeholder('geen')->copyable(),
+                    TextEntry::make('prices')->label('Kostprijs / verkoopprijs')
+                        ->state(fn (OdooVariant $record) => '€ '.number_format((float) $record->cost_price, 2, ',', '.').' / € '.number_format((float) $record->sales_price, 2, ',', '.')),
+                    TextEntry::make('product.name')->label('In backoffice')->placeholder('niet gekoppeld')
+                        ->url(fn (OdooVariant $record) => $record->product_id ? ProductResource::getUrl('view', ['record' => $record->product_id]) : null)
+                        ->helperText(fn (OdooVariant $record) => $record->matched_by === 'supplier_ean' ? 'via de EAN van een distributeur' : null),
+                ]),
+            ]),
+        ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListOdooTemplates::route('/'),
+            'view' => ViewOdooTemplate::route('/{record}'),
+        ];
+    }
+}

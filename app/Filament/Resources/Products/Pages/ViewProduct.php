@@ -7,12 +7,14 @@ use App\Enrichment\ApplicationAdvisor;
 use App\Enrichment\SeoCheck;
 use App\Filament\Resources\Advices\AdviceResource;
 use App\Filament\Resources\ContentProposals\ContentProposalResource;
+use App\Filament\Resources\OdooTemplates\OdooTemplateResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\SupplierItems\SupplierItemResource;
 use App\Models\Advice;
 use App\Models\BidLine;
 use App\Models\ContentProposal;
 use App\Models\IcecatSheet;
+use App\Models\OdooTemplate;
 use App\Models\Product;
 use App\Models\SupplierItem;
 use App\Pricing\BidMatcher;
@@ -55,6 +57,12 @@ class ViewProduct extends ViewRecord
                         TextEntry::make('name')->label('Naam')->columnSpanFull(),
                         TextEntry::make('brand')->label('Merk')->placeholder('—'),
                         TextEntry::make('sku')->label('SKU')->fontFamily('mono')->copyable()->placeholder('—'),
+                        TextEntry::make('odoo')
+                            ->label('In Odoo')
+                            ->state(fn (Product $record) => $record->odooVariants()->with('template:odoo_id,name')->get()->map(fn ($v) => $v->template?->name ?? $v->name)->unique()->implode(', ') ?: null)
+                            ->placeholder('niet gevonden op barcode')
+                            ->url(fn (Product $record) => ($v = $record->odooVariants()->first()) ? OdooTemplateResource::getUrl('view', ['record' => OdooTemplate::where('odoo_id', $v->odoo_template_id)->value('id')]) : null)
+                            ->visible(fn () => OdooTemplate::query()->exists()),
                         TextEntry::make('ean')
                             ->label('EAN')
                             ->fontFamily('mono')

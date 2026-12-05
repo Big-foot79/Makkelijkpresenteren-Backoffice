@@ -7,6 +7,7 @@ use App\Mcp\Tools\ListBids;
 use App\Mcp\Tools\ListInboundMails;
 use App\Mcp\Tools\ListJobRuns;
 use App\Mcp\Tools\ListLinkReport;
+use App\Mcp\Tools\ListOdooReport;
 use App\Mcp\Tools\ListOpenTasks;
 use App\Mcp\Tools\ListPriceLists;
 use App\Mcp\Tools\ListQuotes;
@@ -19,7 +20,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 
 #[Name('Makkelijkpresenteren Backoffice')]
-#[Version('0.5.0')]
+#[Version('0.6.0')]
 #[Instructions(<<<'TXT'
     Backoffice of the webshop makkelijkpresenteren.nl (AV equipment: displays, projectors,
     video conferencing). The backoffice is the source of truth for products, prices, stock and
@@ -41,6 +42,8 @@ use Laravel\Mcp\Server\Attributes\Version;
     - Price lists: lists of manufacturers and distributors; range lists define a brand's current range,
       with notes such as "EOL" (list-price-lists).
     - Bids: special purchase prices per end customer, bid requests and kick-back (list-bids).
+    - Odoo: the Odoo products of Pro-Vision, read each night and linked on barcode, and the Odoo
+      report of products to clean up (list-odoo-report). Nothing is written to Odoo yet.
     - Quotes: quotes to business customers with the discount as a shop coupon (list-quotes).
     All tools only read. Changes are made in the backoffice screens, with a person's approval.
 
@@ -62,6 +65,7 @@ class BackofficeServer extends Server
         ListBids::class,
         ListQuotes::class,
         ListLinkReport::class,
+        ListOdooReport::class,
     ];
 
     protected array $resources = [

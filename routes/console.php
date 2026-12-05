@@ -4,6 +4,7 @@ use App\Inbox\GraphMailbox;
 use App\Jobs\CheckLifecycle;
 use App\Jobs\CheckMargins;
 use App\Jobs\FetchMailbox;
+use App\Jobs\FetchOdooProducts;
 use App\Jobs\ImportSupplierFeed;
 use App\Jobs\RefreshShopProducts;
 use App\Jobs\RunContentAudit;
@@ -87,6 +88,12 @@ Schedule::job(new CheckLifecycle)
     ->dailyAt('04:00')
     ->timezone('Europe/Amsterdam')
     ->name('lifecycle check');
+
+// Phase 7: read the Odoo products and refresh the Odoo report (only reads Odoo).
+Schedule::job(new FetchOdooProducts)
+    ->dailyAt('03:45')
+    ->timezone('Europe/Amsterdam')
+    ->name('odoo fetch');
 
 // After the night's imports and the shop sync: products below the minimum margin (agreed purchase prices only).
 Schedule::job(new CheckMargins)

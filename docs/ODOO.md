@@ -1,0 +1,64 @@
+# Odoo (fase 7)
+
+De backoffice leest de verkoopbare producten van Pro-Vision uit Odoo, koppelt ze op barcode aan de
+backoffice en maakt een rapport van wat opgeruimd moet worden. **Er wordt nog niets naar Odoo
+geschreven.** Producten aanmaken en prijzen bijwerken komt later, achter een eigen schakelaar.
+
+## Instellen
+
+1. **Gebruiker in Odoo.** Maak een aparte gebruiker (bijv. "Backoffice") met alleen leesrecht op
+   Verkoop en Voorraad. Zo staat in Odoo zichtbaar wat de backoffice doet, en kan hij niets wijzigen.
+2. **API-sleutel.** Log in als die gebruiker: Mijn profiel → Accountbeveiliging → Nieuwe API-sleutel.
+   Odoo laat sleutels hooguit 3 maanden gelden.
+3. **In de backoffice:** Systeem → Instellingen → Odoo: adres (`https://odoo.pro-vision.nl`),
+   API-sleutel (wordt versleuteld opgeslagen), de einddatum van de sleutel en het bedrijfs-id
+   (Pro-Vision AV BV = 1). De database alleen invullen als de server er meer dan één heeft.
+4. **Testen:** Odoo → Odoo-rapport → Verbinding testen, daarna Nu ophalen.
+
+Twee weken voordat de sleutel verloopt komt er een taak om een nieuwe te maken.
+
+De koppeling gebruikt de JSON-2 API van Odoo 19 (`/json/2/<model>/<methode>`); de oude XML-RPC
+is sinds Odoo 19 afgeschreven. Zo blijft hij werken bij de overstap naar Odoo 20.
+
+## Wat er gelezen wordt
+
+Elke nacht om 03:45, of met Nu ophalen:
+
+- productsjablonen met "Kan verkocht worden", van Pro-Vision en zonder bedrijf (Mart-Design blijft
+  erbuiten): naam, categorie, tags, type, aangemaakt door en wanneer;
+- hun varianten: naam, barcode, interne referentie, kostprijs en verkoopprijs.
+
+Een variant wordt gekoppeld aan het backofficeproduct met dezelfde EAN, of met die barcode als
+"andere EAN bij een distributeur". Op het productscherm staat dan "In Odoo". Wat in Odoo
+gearchiveerd wordt, verdwijnt uit de kopie in de backoffice.
+
+## Odoo-rapport
+
+Odoo → Odoo-rapport, tabblad **Op te ruimen**:
+
+| Bevinding | Wanneer |
+|---|---|
+| Geen categorie | De categorie is leeg. |
+| EAN of modelnummer als naam | De naam is één woord, zoals "8721246341086" of "TW1025LASC-B3PNR". |
+| Variant zonder barcode | Een goed (geen dienst) met een variant zonder barcode. |
+| Dubbele barcode | Dezelfde barcode staat op meer dan één variant. |
+
+Tabblad **Schrijfwijze**: namen zonder " - " (niet volgens "Merk - Serie/Type - extra -"). Die tellen
+niet mee in de taak.
+
+Per product staat wie het aanmaakte en wanneer. Kent de backoffice het product (via de barcode,
+bij een distributeur of in de shop), dan staat er een naamvoorstel bij, zoals
+"Neomounts - WL40S-950BL18 - Heavy duty wall mount -". Bij een sjabloon met meerdere varianten
+(een serie) is er geen voorstel: de serienaam kiest een mens.
+
+Nieuwe bevindingen komen in één taak, "Odoo: N producten op te ruimen (X nieuw)". Aanpassen doe je
+voorlopig in Odoo zelf; de nacht erna verdwijnt het uit het rapport. Hernoemen in Odoo is veilig
+voor offertes: die verwijzen naar het product, niet naar de naam.
+
+## Later in fase 7
+
+- "Naar Odoo" per product (los van de shop): nieuwe producten als sjabloon "Merk - Serie - extra -"
+  met kenmerk Uitvoering, tags voor merk en serie, categorie per serie.
+- Kostprijs = verwachte inkoop; verkoopprijs = adviesprijs, anders kostprijs × 1,3.
+- Schakelaar "Schrijven naar Odoo", proefrun, conflicttaak bij een handmatige wijziging in Odoo.
+- Naamvoorstellen met één klik toepassen.
