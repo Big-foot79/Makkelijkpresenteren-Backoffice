@@ -29,6 +29,8 @@ class ListOdooTemplates extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereNotNull('findings_since')),
             'naming' => Tab::make('Schrijfwijze')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereJsonContains('findings', 'naming')),
+            'no_barcode' => Tab::make('Zonder barcode')
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereJsonContains('findings', 'no_barcode')),
             'linked' => Tab::make('In backoffice')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('variants', fn (Builder $q) => $q->whereNotNull('product_id'))),
             'all' => Tab::make('Alle'),

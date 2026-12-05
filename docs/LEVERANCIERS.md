@@ -189,7 +189,8 @@ de artikelen (kan een paar minuten duren).
 | EANofBarcode | EAN, alleen als het een echte EAN is (soms staat er een artikelcode) |
 | Fabrikantcode | fabrikantnummer; ontbreekt de EAN, dan zoekt de backoffice hem daarmee bij de andere leveranciers |
 | Voorraad, Verwacht | voorraad en verwachte datum ("31/12/2099" = onbekend) |
-| EOL, OpIsOp | status "eol" (OpIsOp = op is op) |
+| EOL | status "eol" |
+| OpIsOp | "op = op": deze artikelen worden helemaal overgeslagen |
 
 De voorraad van Audiobizz is een maandelijkse momentopname: hij staat bij het artikel, maar telt
 **nooit** mee voor de beschikbaarheid op de site. De prijzen tellen wel mee als distributeursprijs

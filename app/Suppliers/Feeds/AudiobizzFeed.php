@@ -17,7 +17,8 @@ use XMLReader;
  *
  * Per <Artikel>: Nettoprijs minus Extrakorting (%) = Inkoopprijs, what we pay; Verkoopadvies is the
  * advice price (often empty). EANofBarcode sometimes holds an article code instead of an EAN: only
- * real EANs count. EOL=1 or OpIsOp=1 (sold while stock lasts) become status "eol".
+ * real EANs count. EOL=1 becomes status "eol". OpIsOp=1 (sold while stock lasts, not restocked) is
+ * skipped entirely: those articles are not wanted in the backoffice.
  */
 class AudiobizzFeed extends Feed
 {
@@ -76,9 +77,14 @@ class AudiobizzFeed extends Feed
         try {
             $stock = $this->withStock($run, now(), function (StockWriter $stock) use ($path, $items) {
                 foreach (self::articles($path) as $a) {
+                    // "Op = op": not restocked, not wanted in the backoffice.
+                    if (($a['OpIsOp'] ?? '0') === '1') {
+                        continue;
+                    }
+
                     $sku = $a['Artikelnr'] ?? null;
                     $brand = Parse::text($a['Merk'] ?? null, 100);
-                    $eol = ($a['EOL'] ?? '0') === '1' || ($a['OpIsOp'] ?? '0') === '1';
+                    $eol = ($a['EOL'] ?? '0') === '1';
 
                     $items->add([
                         'sku' => $sku,
@@ -97,7 +103,6 @@ class AudiobizzFeed extends Feed
                         'sku' => $sku,
                         'quantity' => Parse::int($a['Voorraad'] ?? null, 0),
                         'next_date' => self::expected($a['Verwacht'] ?? null),
-                        'note' => ($a['OpIsOp'] ?? '0') === '1' ? 'Op = op' : null,
                     ]);
                 }
             });

@@ -17,8 +17,8 @@ use App\Support\Brands;
  */
 class OdooReport
 {
-    /** Findings that go into the task; "naming" is only shown in the report. */
-    public const IMPORTANT = ['no_category', 'code_as_name', 'no_barcode', 'duplicate_barcode'];
+    /** Findings that go into the task; "naming" and "no_barcode" are only shown in their own tabs. */
+    public const IMPORTANT = ['no_category', 'code_as_name', 'duplicate_barcode'];
 
     public function evaluate(): string
     {
@@ -123,7 +123,7 @@ class OdooReport
 
         ($task ?? new Task(['kind' => TaskKind::Other, 'status' => TaskStatus::Open]))->fill([
             'title' => "Odoo: {$open} producten op te ruimen".($new ? " ({$new} nieuw)" : ''),
-            'description' => 'Zonder categorie, met een EAN of modelnummer als naam, een variant zonder barcode of een dubbele barcode. '
+            'description' => 'Zonder categorie, met een EAN of modelnummer als naam, of met een dubbele barcode. '
                 .'Zie Odoo → Odoo-rapport; per product staat wie het aanmaakte en, waar de backoffice het product kent, een naamvoorstel. '
                 .'Aanpassen doe je voorlopig in Odoo zelf.',
             'data' => ['type' => 'odoo_report', 'open' => $open, 'new' => $new],

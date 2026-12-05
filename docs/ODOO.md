@@ -40,11 +40,11 @@ Odoo → Odoo-rapport, tabblad **Op te ruimen**:
 |---|---|
 | Geen categorie | De categorie is leeg. |
 | EAN of modelnummer als naam | De naam is één woord, zoals "8721246341086" of "TW1025LASC-B3PNR". |
-| Variant zonder barcode | Een goed (geen dienst) met een variant zonder barcode. |
 | Dubbele barcode | Dezelfde barcode staat op meer dan één variant. |
 
-Tabblad **Schrijfwijze**: namen zonder " - " (niet volgens "Merk - Serie/Type - extra -"). Die tellen
-niet mee in de taak.
+Tabblad **Schrijfwijze**: namen zonder " - " (niet volgens "Merk - Serie/Type - extra -").
+Tabblad **Zonder barcode**: goederen (geen diensten) met een variant zonder barcode; vaak terecht,
+zoals licenties of kabel op maat. Deze twee tellen niet mee in de taak.
 
 Per product staat wie het aanmaakte en wanneer. Kent de backoffice het product (via de barcode,
 bij een distributeur of in de shop), dan staat er een naamvoorstel bij, zoals

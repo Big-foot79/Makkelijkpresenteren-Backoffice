@@ -119,11 +119,11 @@ class OdooTest extends TestCase
         $this->assertNull(OdooTemplate::where('odoo_id', 900)->sole()->findings, 'a service needs no barcode');
 
         $task = Task::where('kind', TaskKind::Other)->where('data->type', 'odoo_report')->sole();
-        $this->assertSame('Odoo: 2 producten op te ruimen (2 nieuw)', $task->title);
+        $this->assertSame('Odoo: 1 producten op te ruimen (1 nieuw)', $task->title, 'naming and no barcode are not in the task');
 
         // The next night nothing new: the task stays, without "nieuw".
         $this->fetch();
-        $this->assertSame('Odoo: 2 producten op te ruimen', $task->fresh()->title);
+        $this->assertSame('Odoo: 1 producten op te ruimen', $task->fresh()->title);
     }
 
     public function test_products_gone_from_odoo_leave_the_copy(): void

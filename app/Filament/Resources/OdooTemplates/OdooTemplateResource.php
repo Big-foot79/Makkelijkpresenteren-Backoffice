@@ -60,7 +60,7 @@ class OdooTemplateResource extends Resource
                     ->color(fn (OdooTemplate $record) => $record->category_id ? null : 'danger'),
                 TextColumn::make('findings')->label('Op te ruimen')->badge()
                     ->formatStateUsing(fn (string $state) => OdooTemplate::FINDINGS[$state] ?? $state)
-                    ->color(fn (string $state) => $state === 'naming' ? 'gray' : 'warning'),
+                    ->color(fn (string $state) => in_array($state, ['naming', 'no_barcode'], true) ? 'gray' : 'warning'),
                 TextColumn::make('variant_count')->label('Varianten')->alignEnd()
                     ->description(fn (OdooTemplate $record) => $record->linked_count ? "{$record->linked_count} in backoffice" : null),
                 TextColumn::make('created_by')->label('Aangemaakt door')->placeholder('—')
