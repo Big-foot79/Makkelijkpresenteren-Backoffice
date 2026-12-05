@@ -45,9 +45,6 @@ class Settings extends Page
         'ai.use_examples' => false,
         'ai.banned_phrases' => false,
         'serpapi.key' => true,
-        'seo_restore.url' => false,
-        'seo_restore.key' => true,
-        'seo_restore.secret' => true,
         'mail.tenant_id' => false,
         'mail.client_id' => false,
         'mail.client_secret' => true,
@@ -142,7 +139,7 @@ class Settings extends Page
                             ->columnSpanFull(),
                         Toggle::make('ai.use_examples')
                             ->label('Eigen SEO als voorbeeld meegeven')
-                            ->helperText('De AI krijgt tot 5 SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven (hersteld uit de oude site), eerst van hetzelfde merk of dezelfde categorie.')
+                            ->helperText('De AI krijgt tot 5 SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven, eerst van hetzelfde merk of dezelfde categorie.')
                             ->columnSpanFull(),
                     ]),
                 Section::make('Marge')
@@ -163,17 +160,6 @@ class Settings extends Page
                             ->placeholder(fn () => Setting::isSet('mail.client_secret') ? 'Ingesteld (leeg laten om te houden)' : 'De waarde, niet het geheim-id'),
                         Textarea::make('bid.signature')->label('Ondertekening bidaanvragen')->rows(4)->columnSpanFull()
                             ->placeholder("Met vriendelijke groet,\n\nmakkelijkpresenteren.nl\nPro-Vision AV"),
-                    ]),
-                Section::make('SEO herstellen (oude site)')
-                    ->description('Alleen-lezen. Op de oude site: de plugin "Makkelijkpresenteren Backoffice Bridge" installeren en onder WooCommerce → Instellingen → Geavanceerd → REST API een sleutel met rechten "Lezen" aanmaken.')
-                    ->columns(2)
-                    ->collapsible()
-                    ->schema([
-                        TextInput::make('seo_restore.url')->label('Adres van de oude site')->url()->placeholder('https://makkelijkpresenteren.nl')->columnSpanFull(),
-                        TextInput::make('seo_restore.key')->label('Consumer key (lezen)')->password()->revealable()
-                            ->placeholder(fn () => Setting::isSet('seo_restore.key') ? 'Ingesteld (leeg laten om te houden)' : 'ck_…'),
-                        TextInput::make('seo_restore.secret')->label('Consumer secret (lezen)')->password()->revealable()
-                            ->placeholder(fn () => Setting::isSet('seo_restore.secret') ? 'Ingesteld (leeg laten om te houden)' : 'cs_…'),
                     ]),
             ]);
     }

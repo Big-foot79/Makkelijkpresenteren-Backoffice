@@ -6,7 +6,7 @@ use App\Models\ContentProposal;
 use App\Models\IcecatSheet;
 use App\Models\JobRun;
 use App\Models\Product;
-use App\Models\SeoRestoreItem;
+use App\Models\SeoExample;
 use App\Models\Setting;
 use App\Models\SupplierItem;
 use App\Models\TextTemplate;
@@ -171,9 +171,7 @@ class AiWriter
             return [];
         }
 
-        $pool = SeoRestoreItem::query()
-            ->whereIn('result', ['restored', 'partly', 'kept'])
-            ->whereNotNull('seo_title')
+        $pool = SeoExample::query()
             ->where(fn ($q) => $q->whereNull('product_id')->orWhere('product_id', '!=', $product->id))
             ->with('product:id,brand,categories')
             ->get();
@@ -182,10 +180,10 @@ class AiWriter
         $categories = $product->categories ?? [];
 
         return $pool
-            ->sortByDesc(fn (SeoRestoreItem $i) => (mb_strtolower((string) $i->product?->brand) === $brand && $brand !== '' ? 2 : 0)
+            ->sortByDesc(fn (SeoExample $i) => (mb_strtolower((string) $i->product?->brand) === $brand && $brand !== '' ? 2 : 0)
                 + (array_intersect($i->product?->categories ?? [], $categories) !== [] ? 1 : 0))
             ->take($max)
-            ->map(fn (SeoRestoreItem $i) => array_filter([
+            ->map(fn (SeoExample $i) => array_filter([
                 'product' => $i->name,
                 'seo_title' => $i->seo_title,
                 'seo_description' => $i->seo_description,

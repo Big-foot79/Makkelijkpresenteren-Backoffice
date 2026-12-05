@@ -12,7 +12,7 @@ use App\Models\Change;
 use App\Models\ContentProposal;
 use App\Models\JobRun;
 use App\Models\Product;
-use App\Models\SeoRestoreItem;
+use App\Models\SeoExample;
 use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\SupplierItem;
@@ -203,9 +203,8 @@ class AiTextsTest extends TestCase
         $product = $this->product();
         $other = Product::create(['name' => 'Sony VPL', 'brand' => 'Sony']);
         $same = Product::create(['name' => 'iiyama LH4341', 'brand' => 'iiyama']);
-        SeoRestoreItem::create(['old_woo_id' => 1, 'name' => 'Sony VPL', 'product_id' => $other->id, 'seo_title' => 'Sony VPL beamer kopen', 'result' => 'restored']);
-        SeoRestoreItem::create(['old_woo_id' => 2, 'name' => 'iiyama LH4341', 'product_id' => $same->id, 'seo_title' => 'iiyama LH4341 kopen | Makkelijk', 'focus_keyword' => 'iiyama LH4341', 'result' => 'restored']);
-        SeoRestoreItem::create(['old_woo_id' => 3, 'name' => 'Leeg', 'seo_title' => null, 'result' => 'no_seo']);
+        SeoExample::create(['name' => 'Sony VPL', 'product_id' => $other->id, 'seo_title' => 'Sony VPL beamer kopen']);
+        SeoExample::create(['name' => 'iiyama LH4341', 'product_id' => $same->id, 'seo_title' => 'iiyama LH4341 kopen | Makkelijk', 'focus_keyword' => 'iiyama LH4341']);
 
         $examples = app(AiWriter::class)->examples($product);
         $this->assertSame(['iiyama LH4341 kopen | Makkelijk', 'Sony VPL beamer kopen'], array_column($examples, 'seo_title'));

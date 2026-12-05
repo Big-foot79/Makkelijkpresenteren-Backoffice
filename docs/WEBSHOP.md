@@ -232,20 +232,6 @@ van de fabrikant" aangevinkt. Het scherm van de lijst toont dan:
 - **Nieuw op de lijst (N):** producten met een EAN die de backoffice nog niet kent. Aangevinkte
   producten worden concepten, gevuld met Icecat en AI.
 
-## SEO herstellen uit de oude site
+## Eigen SEO als voorbeeld voor de AI
 
-Bij de overstap naar de nieuwe site zijn de Yoast-velden leeggeraakt. Webshop → **SEO herstellen**
-haalt ze terug van de oude site, die nog draait.
-
-1. **Op de oude site:** installeer de brug-plugin en maak een REST API-sleutel met rechten "Lezen".
-2. **In de backoffice:** vul onder Systeem → Instellingen → **SEO herstellen** het adres van de oude
-   site en de sleutel in.
-3. **Ophalen en herstellen.** Elk oud product wordt gekoppeld op SKU, dan op EAN, dan op URL-naam en
-   dan op exacte naam. Alleen lege velden worden gevuld (SEO-titel, metabeschrijving, focus
-   keyphrase). Die producten worden concepten.
-4. **Publiceren.** Ga naar Producten, filter op Inhoud: Concept, selecteer alles en kies Publiceren.
-5. **Aanvullen met AI.** Wat niet terugkomt, laat je schrijven met de bulkactie "Teksten schrijven
-   met AI", met alleen SEO en "Alleen producten zonder SEO-titel".
-
-De oude site wordt alleen gelezen, nooit gewijzigd. De tabbladen tonen per resultaat wat er
-gebeurde: hersteld, deels hersteld, nieuwe site had al SEO, oude site had geen SEO, niet gekoppeld.
+De SEO-titels, metabeschrijvingen en focus keyphrases die jullie zelf schreven (destijds teruggehaald van de oude site) staan bewaard als voorbeelden. De AI krijgt er tot 5 mee, eerst van hetzelfde merk of dezelfde categorie. Aan of uit onder Instellingen → AI → "Eigen SEO als voorbeeld meegeven". Het herstellen van SEO uit de oude site is afgerond en uit de backoffice gehaald; de sleutel van de oude site is verwijderd.
