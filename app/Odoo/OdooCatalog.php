@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
  */
 class OdooCatalog
 {
-    public function __construct(private readonly OdooReport $report) {}
+    public function __construct(private readonly OdooReport $report, private readonly OdooPriceCheck $priceCheck) {}
 
     public function fetch(JobRun $run, ?OdooClient $client = null): string
     {
@@ -77,9 +77,10 @@ class OdooCatalog
         $run->info(count($templateIds)." producten met {$variants} varianten gelezen, {$linked} varianten gekoppeld aan de backoffice".($goneTemplates ? ", {$goneTemplates} niet meer in Odoo" : ''));
 
         $report = $this->report->evaluate();
+        $prices = $this->priceCheck->run();
 
-        return sprintf('%d Odoo-producten (%d varianten): %d gekoppeld aan de backoffice; %s',
-            count($templateIds), $variants, $linked, $report);
+        return sprintf('%d Odoo-producten (%d varianten): %d gekoppeld aan de backoffice; %s; %s',
+            count($templateIds), $variants, $linked, $report, $prices);
     }
 
     /** Link variants to backoffice products on barcode: own EAN first, then the other EANs at distributors. */

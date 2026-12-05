@@ -2,19 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TaskStatus;
 use App\Filament\Resources\OdooExports\Pages\EditOdooExport;
 use App\Filament\Resources\OdooExports\Pages\ListOdooExports;
 use App\Filament\Resources\SupplierItems\Pages\ListSupplierItems;
+use App\Jobs\ApplyOdooNames;
 use App\Jobs\WriteToOdoo;
 use App\Models\JobRun;
 use App\Models\OdooCategory;
 use App\Models\OdooExport;
+use App\Models\OdooTemplate;
 use App\Models\OdooVariant;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\SupplierItem;
+use App\Models\Task;
 use App\Models\User;
+use App\Odoo\OdooPriceCheck;
 use App\Odoo\OdooProposal;
 use App\Odoo\OdooWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -205,5 +210,60 @@ class OdooWriteTest extends TestCase
 
         Setting::write('odoo.write', '1');
         Livewire::test(ListOdooExports::class)->assertTableBulkActionVisible('write');
+    }
+
+    public function test_cost_out_of_date_and_changed_by_hand(): void
+    {
+        $product = Product::create(['name' => 'Voorbeeld 85VX35', 'brand' => 'Voorbeeld', 'ean' => '4900000000011']);
+        $this->item('4900000000011', '85VX35', 3000);
+        OdooTemplate::create(['odoo_id' => 617, 'name' => 'Voorbeeld - VX35 Series -']);
+        $variant = OdooVariant::create(['odoo_id' => 6736, 'odoo_template_id' => 617, 'name' => 'x', 'barcode' => '4900000000011', 'product_id' => $product->id, 'cost_price' => 2500, 'sales_price' => 3760]);
+
+        app(OdooPriceCheck::class)->run();
+        $this->assertTrue($variant->fresh()->cost_differs);
+        $this->assertEquals(3000, $variant->fresh()->expected_cost);
+
+        // The backoffice wrote 3000 / 3760; later someone sets the sales price by hand in Odoo.
+        OdooExport::create(['ean' => '4900000000011', 'status' => 'done', 'odoo_variant_id' => 6736, 'cost_price' => 3000, 'sales_price' => 3760, 'written_at' => now()]);
+        $variant->update(['cost_price' => 3000, 'sales_price' => 3500]);
+
+        app(OdooPriceCheck::class)->run();
+        $this->assertFalse($variant->fresh()->cost_differs);
+        $this->assertSame('verkoopprijs € 3500.00 (backoffice schreef € 3760.00)', $variant->fresh()->changed_by_hand);
+        $task = Task::where('data->type', 'odoo_changed')->sole();
+        $this->assertSame('Odoo: 1 producten met de hand gewijzigd', $task->title);
+
+        // Back as written: the task closes.
+        $variant->update(['sales_price' => 3760]);
+        app(OdooPriceCheck::class)->run();
+        $this->assertSame(TaskStatus::Done, $task->fresh()->status);
+    }
+
+    public function test_an_existing_product_keeps_its_odoo_price_without_advice_price(): void
+    {
+        OdooVariant::create(['odoo_id' => 800, 'odoo_template_id' => 700, 'name' => 'x', 'barcode' => '4900000000073', 'sales_price' => 180]);
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000073', 'L-1', 100));
+        $this->assertEquals(180, $export->sales_price);
+        $this->assertSame('Huidige prijs in Odoo', $export->price_source);
+
+        // Below cost + 30%: then cost x 1.3.
+        OdooVariant::where('odoo_id', 800)->update(['sales_price' => 110]);
+        $export = app(OdooProposal::class)->forSupplierItem(SupplierItem::where('ean', '4900000000073')->sole());
+        $this->assertEquals(130, $export->sales_price);
+    }
+
+    public function test_applying_name_proposals(): void
+    {
+        $t = OdooTemplate::create(['odoo_id' => 700, 'name' => '4900000000080', 'proposed_name' => 'Voorbeeld - L-2 -']);
+
+        (new ApplyOdooNames([$t->id], trial: true))->handle();
+        $this->assertSame([], $this->odoo->writes());
+        $this->assertSame('4900000000080', $t->fresh()->name);
+
+        Setting::write('odoo.write', '1');
+        (new ApplyOdooNames([$t->id], trial: false))->handle();
+        $this->assertSame('Voorbeeld - L-2 -', $this->odoo->db['product.template'][700]['name']);
+        $this->assertSame('Voorbeeld - L-2 -', $t->fresh()->name);
+        $this->assertNull($t->fresh()->proposed_name);
     }
 }

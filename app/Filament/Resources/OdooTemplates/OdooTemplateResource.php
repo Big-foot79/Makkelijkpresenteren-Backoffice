@@ -2,16 +2,23 @@
 
 namespace App\Filament\Resources\OdooTemplates;
 
+use App\Filament\Resources\OdooExports\OdooExportResource;
 use App\Filament\Resources\OdooTemplates\Pages\ListOdooTemplates;
 use App\Filament\Resources\OdooTemplates\Pages\ViewOdooTemplate;
 use App\Filament\Resources\Products\ProductResource;
+use App\Jobs\ApplyOdooNames;
 use App\Models\OdooTemplate;
 use App\Models\OdooVariant;
+use App\Models\Product;
+use App\Odoo\OdooClient;
+use App\Odoo\OdooProposal;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -20,6 +27,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use UnitEnum;
 
 /** Phase 7: the Odoo products as the backoffice reads them, and the Odoo report. Read-only. */
@@ -77,6 +85,35 @@ class OdooTemplateResource extends Resource
                     ->label('Aangemaakt door')
                     ->options(fn () => OdooTemplate::query()->whereNotNull('created_by')->distinct()->orderBy('created_by')->pluck('created_by', 'created_by')),
             ])
+            ->toolbarActions([
+                BulkAction::make('update_prices')
+                    ->label('Prijzen bijwerken')
+                    ->icon(Heroicon::OutlinedCurrencyEuro)
+                    ->visible(fn () => auth()->user()?->isAdmin())
+                    ->requiresConfirmation()
+                    ->modalDescription('Voor de varianten die aan een backofficeproduct gekoppeld zijn komt een voorstel onder Odoo → Naar Odoo: kostprijs = verwachte inkoop, verkoopprijs = adviesprijs, anders de huidige prijs in Odoo (of kostprijs + 30% als die lager is). Daar doe je de proefrun en het schrijven.')
+                    ->action(function (Collection $records) {
+                        $products = OdooVariant::query()->whereIn('odoo_template_id', $records->pluck('odoo_id'))->whereNotNull('product_id')->with('product')->get()->pluck('product')->filter()->unique('id');
+                        $products->each(fn (Product $p) => app(OdooProposal::class)->forProduct($p, auth()->user()));
+                        Notification::make()->title("{$products->count()} voorstellen onder Naar Odoo")->success()
+                            ->actions([Action::make('open')->label('Bekijken')->url(OdooExportResource::getUrl('index'))])->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('apply_names')
+                    ->label(fn () => OdooClient::canWrite() ? 'Naam toepassen' : 'Proefrun namen')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->color('gray')
+                    ->visible(fn () => auth()->user()?->isAdmin())
+                    ->requiresConfirmation()
+                    ->modalDescription(fn () => OdooClient::canWrite()
+                        ? 'De naam in Odoo wordt het voorstel ("Merk - Type - extra -"). Alleen producten met een voorstel. Offertes blijven naar hetzelfde product wijzen.'
+                        : 'Schrijven naar Odoo staat uit: de run laat alleen zien welke namen zouden veranderen.')
+                    ->action(function (Collection $records) {
+                        ApplyOdooNames::dispatch($records->whereNotNull('proposed_name')->modelKeys(), ! OdooClient::canWrite());
+                        Notification::make()->title('Gestart')->body('Zie Werk → Runs.')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+            ])
             ->recordActions([
                 ViewAction::make(),
                 Action::make('open_odoo')
@@ -104,11 +141,20 @@ class OdooTemplateResource extends Resource
                 TextEntry::make('fetched_at')->label('Gelezen')->dateTime('d-m-Y H:i', 'Europe/Amsterdam'),
             ]),
             Section::make('Varianten')->schema([
-                RepeatableEntry::make('variants')->hiddenLabel()->columns(5)->schema([
+                RepeatableEntry::make('variants')->hiddenLabel()->columns(6)->schema([
                     TextEntry::make('name')->label('Variant')->columnSpan(2),
                     TextEntry::make('barcode')->label('Barcode')->placeholder('geen')->copyable(),
                     TextEntry::make('prices')->label('Kostprijs / verkoopprijs')
                         ->state(fn (OdooVariant $record) => '€ '.number_format((float) $record->cost_price, 2, ',', '.').' / € '.number_format((float) $record->sales_price, 2, ',', '.')),
+                    TextEntry::make('cost_check')->label('Kostprijs')
+                        ->state(fn (OdooVariant $record) => match (true) {
+                            filled($record->changed_by_hand) => 'Met de hand gewijzigd: '.$record->changed_by_hand,
+                            $record->cost_differs => 'Verwacht € '.number_format((float) $record->expected_cost, 2, ',', '.'),
+                            default => null,
+                        })
+                        ->color('warning')
+                        ->placeholder('klopt')
+                        ->visible(fn (OdooVariant $record) => $record->product_id !== null),
                     TextEntry::make('product.name')->label('In backoffice')->placeholder('niet gekoppeld')
                         ->url(fn (OdooVariant $record) => $record->product_id ? ProductResource::getUrl('view', ['record' => $record->product_id]) : null)
                         ->helperText(fn (OdooVariant $record) => $record->matched_by === 'supplier_ean' ? 'via de EAN van een distributeur' : null),

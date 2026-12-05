@@ -27,6 +27,13 @@ class ListOdooTemplates extends ListRecords
                 ->badge(fn () => OdooTemplate::query()->whereNotNull('findings_since')->count() ?: null)
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereNotNull('findings_since')),
+            'cost' => Tab::make('Kostprijs wijkt af')
+                ->badge(fn () => OdooTemplate::query()->whereHas('variants', fn (Builder $q) => $q->where('cost_differs', true))->count() ?: null)
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('variants', fn (Builder $q) => $q->where('cost_differs', true))),
+            'changed' => Tab::make('Met de hand gewijzigd')
+                ->badge(fn () => OdooTemplate::query()->whereHas('variants', fn (Builder $q) => $q->whereNotNull('changed_by_hand'))->count() ?: null)
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('variants', fn (Builder $q) => $q->whereNotNull('changed_by_hand'))),
             'naming' => Tab::make('Schrijfwijze')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereJsonContains('findings', 'naming')),
             'no_barcode' => Tab::make('Zonder barcode')

@@ -61,11 +61,19 @@ class OdooProposal
         $msrp = isset($purchase['msrp']['price']) ? round((float) $purchase['msrp']['price'], 2) : null;
         $existing = $base['ean'] ? OdooVariant::query()->where('barcode', $base['ean'])->first() : null;
 
+        [$price, $priceSource] = match (true) {
+            $msrp !== null => [$msrp, 'Adviesprijs'],
+            // Already in Odoo: keep its sales price, unless that is below cost + 30%.
+            $existing?->sales_price !== null && ($cost === null || (float) $existing->sales_price >= round($cost * self::MARKUP, 2)) => [(float) $existing->sales_price, 'Huidige prijs in Odoo'],
+            $cost !== null => [round($cost * self::MARKUP, 2), 'Kostprijs + 30%'],
+            default => [null, null],
+        };
+
         $export->fill($base + [
             'cost_price' => $cost,
             'cost_source' => $purchase['label'] ?? null,
-            'sales_price' => $msrp ?? ($cost !== null ? round($cost * self::MARKUP, 2) : null),
-            'price_source' => $msrp ? 'Adviesprijs' : ($cost !== null ? 'Kostprijs + 30%' : null),
+            'sales_price' => $price,
+            'price_source' => $priceSource,
             'odoo_variant_id' => $existing?->odoo_id,
             'message' => null,
         ]);

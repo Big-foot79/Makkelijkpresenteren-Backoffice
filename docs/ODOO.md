@@ -85,8 +85,17 @@ offertes naar een gearchiveerd product. Zo'n product maak je eerst in Odoo zelf 
 Voor schrijven heeft de Odoo-gebruiker van de backoffice schrijfrecht op producten nodig
 (Voorraad: Beheerder, of Verkoop: Beheerder).
 
-## Nog te doen in fase 7
+## Bijhouden (fase 7e)
 
-- Prijsverschillen bij gekoppelde producten voorstellen.
-- Naamvoorstellen uit het rapport met één klik toepassen.
-- Conflicttaak bij een handmatige wijziging in Odoo van wat de backoffice schreef.
+Na elke ophaalrun vergelijkt de backoffice, zonder iets in Odoo te veranderen:
+
+- **Kostprijs wijkt af** (tabblad): bij varianten die aan een backofficeproduct gekoppeld zijn,
+  verschilt de kostprijs in Odoo meer dan 2% (en minstens € 1) van de verwachte inkoop. Selecteer
+  en kies **Prijzen bijwerken**: er komen voorstellen onder Naar Odoo. De verkoopprijs wordt daar de
+  adviesprijs; zonder adviesprijs blijft de huidige prijs in Odoo staan, tenzij die onder
+  kostprijs + 30% zit.
+- **Met de hand gewijzigd** (tabblad en één taak): wat de backoffice schreef, is daarna in Odoo
+  anders gezet. Klopt Odoo, dan doe je niets; anders Prijzen bijwerken.
+
+**Naam toepassen** (selectie in het Odoo-rapport) zet het naamvoorstel als naam in Odoo. Met
+schrijven uit is het een proefrun die alleen laat zien welke namen zouden veranderen.
