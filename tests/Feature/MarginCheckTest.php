@@ -119,4 +119,24 @@ class MarginCheckTest extends TestCase
 
         Queue::assertPushed(CheckMargins::class);
     }
+
+    public function test_a_distributor_price_list_is_not_an_agreement_but_a_brand_list_is(): void
+    {
+        // Distributor list (no brand): would give -65%, but it is not an agreement.
+        $distri = PriceList::create(['name' => 'Distributeurslijst', 'brand' => null, 'file_path' => 'x.xlsx', 'status' => 'imported']);
+        $distri->items()->create(['ean' => '4900000000042', 'purchase_price' => 364]);
+        $product = Product::create(['name' => 'Scherm 10 inch', 'brand' => 'Anders', 'ean' => '4900000000042', 'woo_id' => 4, 'webshop_price' => 220]);
+
+        $this->check();
+        $this->assertNull($product->fresh()->margin_low_since);
+        $this->assertSame('distributor', $product->fresh()->margin_check['source']);
+
+        // A brand's own list (bid) with a higher price than the distributor list still counts.
+        $brand = PriceList::create(['name' => 'Anders bid', 'brand' => 'Anders', 'file_path' => 'y.xlsx', 'status' => 'imported']);
+        $brand->items()->create(['ean' => '4900000000042', 'purchase_price' => 380]);
+
+        $this->check();
+        $this->assertNotNull($product->fresh()->margin_low_since);
+        $this->assertEquals(380, $product->fresh()->margin_check['agreed']);
+    }
 }

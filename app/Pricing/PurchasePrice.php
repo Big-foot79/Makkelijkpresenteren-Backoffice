@@ -83,7 +83,11 @@ class PurchasePrice
                 ->map(fn ($i) => ['price' => (float) $i->net_price, 'supplier' => $i->supplier, 'sku' => $i->sku])->values()->all();
 
             $bidRow = $lists->whereNotNull('purchase_price')->sortBy(fn ($i) => (float) $i->purchase_price)->first();
-            $bid = $bidRow ? ['price' => (float) $bidRow->purchase_price, 'price_list' => $bidRow->list_name, 'price_list_id' => $bidRow->list_id, 'supplier' => $bidRow->supplier] : null;
+            $bid = $bidRow ? ['price' => (float) $bidRow->purchase_price, 'price_list' => $bidRow->list_name, 'price_list_id' => $bidRow->list_id, 'price_list_brand' => $bidRow->brand, 'supplier' => $bidRow->supplier] : null;
+
+            // The lowest price from a brand's own list (manufacturer or bid), for checks that only trust agreements.
+            $agreedRow = $lists->whereNotNull('purchase_price')->filter(fn ($i) => filled($i->brand))->sortBy(fn ($i) => (float) $i->purchase_price)->first();
+            $agreedList = $agreedRow ? ['price' => (float) $agreedRow->purchase_price, 'price_list' => $agreedRow->list_name] : null;
 
             $brand = $productBrands->get($ean)
                 ?? $lists->pluck('brand')->filter()->first()
@@ -131,6 +135,7 @@ class PurchasePrice
                 'list' => $list,
                 'lists' => $distributorPrices,
                 'bid' => $bid,
+                'agreed_list' => $agreedList,
                 'discount' => $discount,
             ]];
         });

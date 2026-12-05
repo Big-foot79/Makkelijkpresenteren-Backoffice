@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Which shop products sell below the minimum margin. Only agreed purchase prices count: a bid or
- * purchase price from a price list, or the advice price minus the brand's discount (Merkafspraken).
+ * purchase price from a brand's own price list (a distributor's list such as Midwich does not count), or the advice price minus the brand's discount (Merkafspraken).
  * Distributor list prices are left out on purpose: with bids they are rarely what we really pay.
  * Nothing changes in the shop; the result is one task and the tab "Marge te laag" under Producten.
  */
@@ -80,7 +80,11 @@ class MarginCheck
         $hasDistributor = false;
 
         foreach ($this->prices->forEans($product->matchEans())->filter() as $result) {
-            foreach (['bid' => 'Prijslijst '.($result['bid']['price_list'] ?? ''), 'discount' => 'Adviesprijs − '.self::format($result['discount']['percent'] ?? 0).'% ('.($result['discount']['brand'] ?? '').')'] as $key => $label) {
+            // A price list counts as an agreement only when it is a brand's own list (manufacturer, bid);
+            // a distributor's list (no brand, e.g. Midwich) is just a distributor price.
+            $hasDistributor = $hasDistributor || (isset($result['bid']['price']) && blank($result['bid']['price_list_brand'] ?? null));
+
+            foreach (['agreed_list' => 'Prijslijst '.($result['agreed_list']['price_list'] ?? ''), 'discount' => 'Adviesprijs − '.self::format($result['discount']['percent'] ?? 0).'% ('.($result['discount']['brand'] ?? '').')'] as $key => $label) {
                 if (isset($result[$key]['price']) && ($best === null || $result[$key]['price'] < $best['price'])) {
                     $best = ['price' => (float) $result[$key]['price'], 'label' => $label, 'msrp' => $result['discount']['msrp'] ?? null];
                 }
