@@ -47,9 +47,9 @@ class BrandTermResource extends Resource
                 ->label('Merk')
                 ->required()
                 ->searchable()
-                ->getSearchResultsUsing(fn (string $search) => FavoriteBrand::knownBrands($search))
+                ->getSearchResultsUsing(fn (string $search) => FavoriteBrand::brandOptions($search))
                 ->getOptionLabelUsing(fn ($value) => $value)
-                ->options(fn () => FavoriteBrand::knownBrands())
+                ->options(fn () => FavoriteBrand::brandOptions())
                 ->unique(ignoreRecord: true),
             TextInput::make('discount_percent')
                 ->label('Gebruikelijke korting op de adviesprijs')

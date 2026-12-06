@@ -10,6 +10,7 @@ use App\Filament\Resources\PriceLists\PriceListResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Jobs\ImportPriceList;
 use App\Models\BrandTerm;
+use App\Models\FavoriteBrand;
 use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\Supplier;
@@ -297,5 +298,22 @@ class PricingTest extends TestCase
         $this->assertSame('EOL with stock', $speaker->note);
         $this->assertSame('Amplifiers', $list->items()->where('mpn', 'VB-Q 2K4')->value('category'));
         $this->assertSame('New', $list->items()->where('mpn', 'VB-Q 2K4')->value('note'));
+    }
+
+    public function test_a_brand_no_distributor_carries_can_be_chosen(): void
+    {
+        $this->assertSame('Nieuwmerk (nieuw merk)', FavoriteBrand::brandOptions('Nieuwmerk')['Nieuwmerk']);
+
+        Storage::fake('local');
+        $this->actingAs(User::factory()->create());
+        Livewire::test(CreatePriceList::class)
+            ->fillForm(['name' => 'Nieuwmerk lijstprijzen', 'brand' => 'Nieuwmerk', 'file_path' => $this->xlsx([['PRODUCT', 'List Price'], ['NM-1', 100]])])
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $this->assertSame('Nieuwmerk', PriceList::sole()->brand);
+
+        // Afterwards it is a known brand, e.g. for the brand agreement.
+        $this->assertArrayHasKey('Nieuwmerk', FavoriteBrand::brandOptions('Nieuw'));
+        $this->assertSame('Nieuwmerk', FavoriteBrand::brandOptions('Nieuw')['Nieuwmerk']);
     }
 }

@@ -59,9 +59,9 @@ class PriceListResource extends Resource
                         Select::make('brand')
                             ->label('Merk')
                             ->searchable()
-                            ->getSearchResultsUsing(fn (string $search) => FavoriteBrand::knownBrands($search))
+                            ->getSearchResultsUsing(fn (string $search) => FavoriteBrand::brandOptions($search))
                             ->getOptionLabelUsing(fn ($value) => $value)
-                            ->options(fn () => FavoriteBrand::knownBrands())
+                            ->options(fn () => FavoriteBrand::brandOptions())
                             ->helperText('Helpt bij het vinden van EAN\'s via het artikelnummer.'),
                         Select::make('supplier_id')
                             ->label('Inkoop via')

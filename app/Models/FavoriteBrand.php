@@ -44,4 +44,28 @@ class FavoriteBrand extends Model
             ->pluck('brand', 'brand')
             ->all();
     }
+
+    /**
+     * For a brand picker: the brands the backoffice knows (distributor catalogues, price lists and brand
+     * agreements), plus what was typed, so a brand no distributor carries (Q-SYS) can be chosen too.
+     *
+     * @return array<string, string>
+     */
+    public static function brandOptions(?string $search = null): array
+    {
+        $own = PriceList::query()->whereNotNull('brand')->pluck('brand')
+            ->merge(BrandTerm::query()->pluck('brand'))
+            ->filter(fn ($b) => ! $search || str_starts_with(mb_strtolower($b), mb_strtolower($search)))
+            ->mapWithKeys(fn ($b) => [$b => $b]);
+
+        $options = $own->union(self::knownBrands($search))->sortKeys()->all();
+        $search = trim((string) $search);
+
+        $exists = collect($options)->keys()->contains(fn ($b) => mb_strtolower($b) === mb_strtolower($search));
+        if ($search !== '' && ! $exists) {
+            $options = [$search => "{$search} (nieuw merk)"] + $options;
+        }
+
+        return $options;
+    }
 }
