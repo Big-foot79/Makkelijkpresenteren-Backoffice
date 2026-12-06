@@ -35,10 +35,15 @@ class OdooClient
         return new self(rtrim((string) Setting::read('odoo.url'), '/'), (string) Setting::read('odoo.api_key'), Setting::read('odoo.database') ?: null);
     }
 
-    /** Call a model method with named parameters, e.g. call('product.template', 'search_count', ['domain' => []]). */
+    /**
+     * Call a model method with named parameters, e.g. call('product.template', 'search_count', ['domain' => []]).
+     * Always in Dutch: names in Odoo are stored per language, and without a language Odoo reads and writes
+     * the English one, which the team never sees.
+     */
     public function call(string $model, string $method, array $params = []): mixed
     {
-        $response = $this->request()->post("{$this->url}/json/2/{$model}/{$method}", $params === [] ? (object) [] : $params);
+        $params['context'] = array_merge(['lang' => self::lang()], $params['context'] ?? []);
+        $response = $this->request()->post("{$this->url}/json/2/{$model}/{$method}", $params);
 
         if ($response->failed()) {
             $message = $response->json('message') ?: $response->reason();
@@ -87,6 +92,11 @@ class OdooClient
         } while (count($rows) === $pageSize);
     }
 
+    public static function lang(): string
+    {
+        return (string) (Setting::read('odoo.lang') ?: 'nl_NL');
+    }
+
     /** Whether writing to Odoo is switched on (Systeem → Instellingen → Odoo). Off = only trial runs. */
     public static function canWrite(): bool
     {
@@ -102,10 +112,10 @@ class OdooClient
         return (int) (is_array($ids) ? $ids[0] : $ids);
     }
 
-    public function write(string $model, array $ids, array $values): void
+    public function write(string $model, array $ids, array $values, array $context = []): void
     {
         $this->guardWrite();
-        $this->call($model, 'write', ['ids' => $ids, 'vals' => $values]);
+        $this->call($model, 'write', array_filter(['ids' => $ids, 'vals' => $values, 'context' => $context]));
     }
 
     /** @return list<int> */

@@ -31,7 +31,9 @@ class ApplyOdooNames implements ShouldQueue
                 $run->info(($this->trial ? 'Zou hernoemen: ' : 'Hernoemd: ')."\"{$t->name}\" → \"{$t->proposed_name}\"");
 
                 if (! $this->trial) {
+                    // Names are stored per language: the Dutch one (what the team sees) and the English one.
                     $client->write('product.template', [$t->odoo_id], ['name' => $t->proposed_name]);
+                    $client->write('product.template', [$t->odoo_id], ['name' => $t->proposed_name], ['lang' => 'en_US']);
                     $t->update(['name' => $t->proposed_name, 'proposed_name' => null]);
                 }
                 $done++;

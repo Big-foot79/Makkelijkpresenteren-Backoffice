@@ -98,7 +98,8 @@ class OdooTest extends TestCase
 
         Http::assertSent(fn (Request $r) => $r->hasHeader('Authorization', 'bearer test-key')
             && str_ends_with($r->url(), '/json/2/product.template/search_read')
-            && $r['domain'] === [['sale_ok', '=', true], ['company_id', 'in', [1, false]]]);
+            && $r['domain'] === [['sale_ok', '=', true], ['company_id', 'in', [1, false]]]
+            && $r['context']['lang'] === 'nl_NL', 'names are read in Dutch');
         // Only reads: nothing but search_read and search_count.
         Http::assertNotSent(fn (Request $r) => ! preg_match('#/(search_read|search_count)$#', $r->url()));
     }
