@@ -109,6 +109,10 @@ class FakeOdoo
         unset($vals['attribute_line_ids']);
         $this->db[$model][$id] = ['id' => $id] + $vals;
 
+        if ($model === 'product.template.attribute.line' && isset($vals['value_ids'][0][2]) && $this->keepsSingleVariant($vals)) {
+            return $id;
+        }
+
         if ($model === 'product.template') {
             if ($lines === []) {
                 $this->db['product.product'][$this->nextId] = ['id' => $this->nextId++, 'product_tmpl_id' => $id, 'barcode' => false, 'standard_price' => 0.0, 'product_template_attribute_value_ids' => []];
@@ -120,6 +124,24 @@ class FakeOdoo
         }
 
         return $id;
+    }
+
+    /** Odoo: one single value on a template whose only variant has no values goes to that variant. */
+    private function keepsSingleVariant(array $line): bool
+    {
+        $values = $line['value_ids'][0][2];
+        $variants = array_filter($this->db['product.product'], fn ($v) => $v['product_tmpl_id'] === $line['product_tmpl_id']);
+
+        if (count($values) !== 1 || count($variants) !== 1 || reset($variants)['product_template_attribute_value_ids'] !== []) {
+            return false;
+        }
+
+        $lineId = array_key_last($this->db['product.template.attribute.line']);
+        $this->db['product.template.attribute.line'][$lineId]['value_ids'] = $values;
+        $ptav = $this->create('product.template.attribute.value', ['product_tmpl_id' => $line['product_tmpl_id'], 'product_attribute_value_id' => $values[0], 'price_extra' => 0.0]);
+        $this->db['product.product'][reset($variants)['id']]['product_template_attribute_value_ids'] = [$ptav];
+
+        return true;
     }
 
     private function write(string $model, array $ids, array $vals): bool

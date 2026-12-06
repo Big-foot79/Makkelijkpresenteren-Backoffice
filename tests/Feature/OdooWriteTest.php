@@ -19,8 +19,10 @@ use App\Models\Supplier;
 use App\Models\SupplierItem;
 use App\Models\Task;
 use App\Models\User;
+use App\Odoo\OdooClient;
 use App\Odoo\OdooPriceCheck;
 use App\Odoo\OdooProposal;
+use App\Odoo\OdooSeries;
 use App\Odoo\OdooWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -265,5 +267,35 @@ class OdooWriteTest extends TestCase
         $this->assertSame('Voorbeeld - L-2 -', $this->odoo->db['product.template'][700]['name']);
         $this->assertSame('Voorbeeld - L-2 -', $t->fresh()->name);
         $this->assertNull($t->fresh()->proposed_name);
+    }
+
+    public function test_a_single_product_becomes_a_series_and_keeps_its_variant(): void
+    {
+        $this->assertSame('TE15A-B2AG Series', OdooSeries::seriesFromModel('TE8615A-B2AG'));
+        $this->odoo->db['product.template'][700]['attribute_line_ids'] = [];
+        $this->odoo->db['product.template'][700]['product_variant_ids'] = [800];
+        $this->odoo->db['product.product'][800]['active'] = true;
+        $this->odoo->db['product.product'][800]['barcode'] = '4900000000097';
+
+        $trial = (new OdooSeries(OdooClient::make()))->convert(700, 'Voorbeeld - TE15A Series -', 'TE8615A', trial: true);
+        $this->assertStringStartsWith('Proefrun:', $trial);
+        $this->assertSame([], $this->odoo->writes());
+
+        Setting::write('odoo.write', '1');
+        (new OdooSeries(OdooClient::make()))->convert(700, 'Voorbeeld - TE15A Series -', 'TE8615A', trial: false);
+
+        $variant = $this->odoo->db['product.product'][800];
+        $this->assertSame('4900000000097', $variant['barcode'], 'same product, same barcode');
+        $this->assertCount(1, $variant['product_template_attribute_value_ids']);
+        $this->assertEquals(100, $this->odoo->db['product.template.attribute.value'][$variant['product_template_attribute_value_ids'][0]]['price_extra']);
+        $this->assertEquals(0, $this->odoo->db['product.template'][700]['list_price']);
+        $this->assertSame('Voorbeeld - TE15A Series -', $this->odoo->db['product.template'][700]['name']);
+        $this->assertCount(1, array_filter($this->odoo->db['product.product'], fn ($v) => $v['product_tmpl_id'] === 700), 'no extra product');
+
+        // Now the other sizes can be added as variants of this series.
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000103', 'TE7515A', 900, 1300));
+        $export->update(['odoo_template_id' => 700, 'status' => 'ready']);
+        $this->write($export, trial: false);
+        $this->assertSame('done', $export->fresh()->status, (string) $export->fresh()->message);
     }
 }

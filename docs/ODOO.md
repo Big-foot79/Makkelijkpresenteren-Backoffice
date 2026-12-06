@@ -85,6 +85,18 @@ offertes naar een gearchiveerd product. Zo'n product maak je eerst in Odoo zelf 
 Voor schrijven heeft de Odoo-gebruiker van de backoffice schrijfrecht op producten nodig
 (Voorraad: Beheerder, of Verkoop: Beheerder).
 
+## Tot serie maken
+
+Staat een product dat bij een serie hoort als los product in Odoo (zoals de iiyama TE8615A-B2AG),
+kies dan in het Odoo-rapport bij dat product **Tot serie maken**: naam van de serie (voorstel uit het
+type, bijv. "iiyama - TE15A-B2AG Series -") en de uitvoering van dit product (TE8615A-B2AG).
+
+Odoo geeft een kenmerk met één waarde aan de bestaande variant, in plaats van een nieuwe te maken:
+het product houdt zijn id, barcode, kostprijs en offertes. De verkoopprijs verhuist naar de
+uitvoering, de serie krijgt prijs 0 (zoals de Sony BZ35L). De backoffice controleert daarna dat
+het product behouden bleef. Andere maten voeg je toe met Naar Odoo → bestaande serie.
+Met schrijven uit is het een proefrun.
+
 ## Bijhouden (fase 7e)
 
 Na elke ophaalrun vergelijkt de backoffice, zonder iets in Odoo te veranderen:
