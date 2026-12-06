@@ -74,4 +74,48 @@ class OdooSeries
 
         return implode('; ', $this->steps);
     }
+
+    /**
+     * House style for series prices: the template costs 0 and each variant carries its full price.
+     * A series priced on its smallest model (template = 32" price, the rest as a difference) is
+     * rewritten to that; every variant keeps exactly the same price.
+     */
+    public function zeroBasePrice(int $templateId, bool $trial): string
+    {
+        $template = $this->odoo->searchRead('product.template', [['id', '=', $templateId]], ['id', 'name', 'list_price', 'attribute_line_ids'], 1)[0]
+            ?? throw new RuntimeException('Product niet gevonden in Odoo.');
+
+        if (count($template['attribute_line_ids']) !== 1) {
+            throw new RuntimeException('Alleen voor een serie met één kenmerk.');
+        }
+
+        $base = (float) $template['list_price'];
+
+        if ($base == 0.0) {
+            return 'Serieprijs is al 0';
+        }
+
+        $before = collect($this->odoo->searchRead('product.product', [['product_tmpl_id', '=', $templateId]], ['id', 'lst_price']))->pluck('lst_price', 'id');
+        $values = $this->odoo->searchRead('product.template.attribute.value', [['product_tmpl_id', '=', $templateId]], ['id', 'name', 'price_extra']);
+        $steps = collect($values)->map(fn ($v) => sprintf('%s: %s + %s = %s', $v['name'], number_format($base, 2, '.', ''), number_format((float) $v['price_extra'], 2, '.', ''), number_format($base + (float) $v['price_extra'], 2, '.', '')))->all();
+
+        if ($trial) {
+            return 'Proefrun: serieprijs € '.number_format($base, 2, '.', '').' naar 0, volle prijs per variant ('.implode('; ', $steps).')';
+        }
+
+        foreach ($values as $v) {
+            $this->odoo->write('product.template.attribute.value', [$v['id']], ['price_extra' => round($base + (float) $v['price_extra'], 2)]);
+        }
+        $this->odoo->write('product.template', [$templateId], ['list_price' => 0.0]);
+
+        // Every variant must have kept its price.
+        $after = collect($this->odoo->searchRead('product.product', [['product_tmpl_id', '=', $templateId]], ['id', 'lst_price']))->pluck('lst_price', 'id');
+        $changed = $before->filter(fn ($price, $id) => abs((float) $price - (float) ($after[$id] ?? 0)) > 0.009);
+
+        if ($changed->isNotEmpty()) {
+            throw new RuntimeException('Na het omzetten wijkt de prijs van '.$changed->count().' variant(en) af. Controleer de serie in Odoo.');
+        }
+
+        return 'Serieprijs naar 0, volle prijs per variant: '.implode('; ', $steps);
+    }
 }

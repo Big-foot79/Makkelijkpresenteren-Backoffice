@@ -97,6 +97,18 @@ uitvoering, de serie krijgt prijs 0 (zoals de Sony BZ35L). De backoffice control
 het product behouden bleef. Andere maten voeg je toe met Naar Odoo → bestaande serie.
 Met schrijven uit is het een proefrun.
 
+## Series met een ander kenmerk of een serieprijs
+
+Niet elke serie gebruikt "Uitvoering". De LH60 van iiyama gebruikt bijvoorbeeld "size" met waarden
+als "32 inch". Voeg je via Naar Odoo een variant toe aan zo'n serie, dan gebruikt de backoffice het
+kenmerk van die serie; vul de waarde in zoals bij de andere varianten ("43 inch").
+
+Sommige series hebben een serieprijs (de prijs van het kleinste model) met per variant het verschil.
+De backoffice rekent daar gewoon mee: een nieuwe variant krijgt als toeslag zijn prijs min de
+serieprijs. Tabblad **Serieprijs** in het Odoo-rapport toont die series; met **Serieprijs naar 0**
+(bij het product) zet je ze eenmalig om naar de schrijfwijze van de Sony BZ35L: serie € 0, volle
+prijs per variant. Elke variant houdt dezelfde prijs; de backoffice controleert dat na afloop.
+
 ## Bijhouden (fase 7e)
 
 Na elke ophaalrun vergelijkt de backoffice, zonder iets in Odoo te veranderen:

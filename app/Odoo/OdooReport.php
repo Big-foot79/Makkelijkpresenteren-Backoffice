@@ -17,7 +17,7 @@ use App\Support\Brands;
  */
 class OdooReport
 {
-    /** Findings that go into the task; "naming" and "no_barcode" are only shown in their own tabs. */
+    /** Findings that go into the task; "naming", "no_barcode" and "series_price" are only shown in their own tabs. */
     public const IMPORTANT = ['no_category', 'code_as_name', 'duplicate_barcode'];
 
     public function evaluate(): string
@@ -67,6 +67,8 @@ class OdooReport
             ! $codeAsName && ! str_contains($name, ' - ') ? 'naming' : null,
             $goods && $t->variants->contains(fn (OdooVariant $v) => $v->barcode === null) ? 'no_barcode' : null,
             $t->variants->contains(fn (OdooVariant $v) => $v->barcode !== null && isset($duplicateBarcodes[$v->barcode])) ? 'duplicate_barcode' : null,
+            // House style: a series costs 0 and each variant carries its full price (Sony BZ35L).
+            $t->attribute_count === 1 && $t->variant_count > 1 && (float) $t->list_price > 0 ? 'series_price' : null,
         ]));
     }
 

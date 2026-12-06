@@ -49,6 +49,18 @@ class ViewOdooTemplate extends ViewRecord
                     ConvertOdooToSeries::dispatch($record->odoo_id, trim($data['name']), trim($data['value']), ! OdooClient::canWrite());
                     Notification::make()->title(OdooClient::canWrite() ? 'Wordt omgezet' : 'Proefrun gestart')->body('Zie Werk → Runs.')->success()->send();
                 }),
+            Action::make('zero_base')
+                ->label('Serieprijs naar 0')
+                ->icon(Heroicon::OutlinedCurrencyEuro)
+                ->color('gray')
+                ->visible(fn (OdooTemplate $record) => in_array('series_price', $record->findings ?? [], true) && auth()->user()?->isAdmin())
+                ->requiresConfirmation()
+                ->modalDescription(fn (OdooTemplate $record) => 'Nu is de serieprijs € '.number_format((float) $record->list_price, 2, ',', '.').' en staat bij elke variant het verschil. Daarna is de serieprijs € 0 en staat bij elke variant de volle prijs, zoals bij de Sony BZ35L. Elke variant houdt precies dezelfde prijs; de backoffice controleert dat.'
+                    .(OdooClient::canWrite() ? '' : ' Schrijven naar Odoo staat uit: dit wordt een proefrun.'))
+                ->action(function (OdooTemplate $record) {
+                    ConvertOdooToSeries::dispatch($record->odoo_id, '', '', ! OdooClient::canWrite(), 'zero_base');
+                    Notification::make()->title(OdooClient::canWrite() ? 'Wordt omgezet' : 'Proefrun gestart')->body('Zie Werk → Runs.')->success()->send();
+                }),
             Action::make('open_odoo')
                 ->label('Openen in Odoo')
                 ->icon(Heroicon::OutlinedArrowTopRightOnSquare)

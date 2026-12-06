@@ -34,7 +34,7 @@ class OdooCatalog
         $templateIds = [];
 
         foreach ($client->all('product.template', [['sale_ok', '=', true], ['company_id', 'in', [$company, false]]],
-            ['id', 'name', 'categ_id', 'product_tag_ids', 'type', 'company_id', 'create_uid', 'create_date', 'write_date', 'product_variant_count']) as $t) {
+            ['id', 'name', 'categ_id', 'product_tag_ids', 'type', 'company_id', 'create_uid', 'create_date', 'write_date', 'product_variant_count', 'list_price']) as $t) {
             OdooTemplate::updateOrCreate(['odoo_id' => $t['id']], [
                 'name' => trim((string) $t['name']),
                 'category_id' => self::id($t['categ_id'] ?? null),
@@ -46,9 +46,21 @@ class OdooCatalog
                 'odoo_created_at' => self::date($t['create_date'] ?? null),
                 'odoo_updated_at' => self::date($t['write_date'] ?? null),
                 'variant_count' => (int) ($t['product_variant_count'] ?? 0),
+                'list_price' => $t['list_price'] ?? null,
                 'fetched_at' => $now,
             ]);
             $templateIds[] = $t['id'];
+        }
+
+        // Which attribute each series uses ("Uitvoering", or e.g. "size").
+        $attributes = [];
+        foreach (array_chunk($templateIds, 200) as $chunk) {
+            foreach ($client->all('product.template.attribute.line', [['product_tmpl_id', 'in', $chunk]], ['product_tmpl_id', 'attribute_id']) as $line) {
+                $attributes[self::id($line['product_tmpl_id'])][] = self::label($line['attribute_id']);
+            }
+        }
+        foreach ($templateIds as $id) {
+            OdooTemplate::where('odoo_id', $id)->update(['attribute' => implode(', ', $attributes[$id] ?? []) ?: null, 'attribute_count' => count($attributes[$id] ?? [])]);
         }
 
         $variants = 0;

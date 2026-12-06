@@ -68,7 +68,7 @@ class OdooTemplateResource extends Resource
                     ->color(fn (OdooTemplate $record) => $record->category_id ? null : 'danger'),
                 TextColumn::make('findings')->label('Op te ruimen')->badge()
                     ->formatStateUsing(fn (string $state) => OdooTemplate::FINDINGS[$state] ?? $state)
-                    ->color(fn (string $state) => in_array($state, ['naming', 'no_barcode'], true) ? 'gray' : 'warning'),
+                    ->color(fn (string $state) => in_array($state, ['naming', 'no_barcode', 'series_price'], true) ? 'gray' : 'warning'),
                 TextColumn::make('variant_count')->label('Varianten')->alignEnd()
                     ->description(fn (OdooTemplate $record) => $record->linked_count ? "{$record->linked_count} in backoffice" : null),
                 TextColumn::make('created_by')->label('Aangemaakt door')->placeholder('—')
@@ -132,6 +132,8 @@ class OdooTemplateResource extends Resource
                 TextEntry::make('proposed_name')->label('Voorstel')->placeholder('—')
                     ->helperText('In de schrijfwijze "Merk - Serie/Type - extra -". Aanpassen doe je voorlopig in Odoo zelf.'),
                 TextEntry::make('category')->label('Categorie')->placeholder('geen'),
+                TextEntry::make('attribute')->label('Serie: kenmerk')->placeholder('geen serie')
+                    ->helperText(fn (OdooTemplate $record) => $record->attribute ? 'Serieprijs € '.number_format((float) $record->list_price, 2, ',', '.') : null),
                 TextEntry::make('tags')->label('Tags')->badge()->color('gray')->placeholder('—'),
                 TextEntry::make('findings')->label('Op te ruimen')->badge()->placeholder('niets')
                     ->formatStateUsing(fn (string $state) => OdooTemplate::FINDINGS[$state] ?? $state),

@@ -17,6 +17,7 @@ class OdooTemplate extends Model
         'naming' => 'Afwijkende schrijfwijze',
         'no_barcode' => 'Variant zonder barcode',
         'duplicate_barcode' => 'Dubbele barcode',
+        'series_price' => 'Serieprijs niet 0',
     ];
 
     protected function casts(): array
@@ -28,6 +29,7 @@ class OdooTemplate extends Model
             'odoo_updated_at' => 'datetime',
             'findings_since' => 'datetime',
             'fetched_at' => 'datetime',
+            'list_price' => 'decimal:2',
         ];
     }
 

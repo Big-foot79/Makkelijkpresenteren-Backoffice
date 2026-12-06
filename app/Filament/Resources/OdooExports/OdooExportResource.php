@@ -71,7 +71,7 @@ class OdooExportResource extends Resource
                 ->schema([
                     TextInput::make('brand')->label('Merk')->live(onBlur: true)->maxLength(100),
                     TextInput::make('model')->label('Type / Uitvoering')->live(onBlur: true)->maxLength(100)
-                        ->helperText('Bij een serie de waarde van "Uitvoering", bijv. 85BZ35P.'),
+                        ->helperText(fn (Get $get) => self::modelHelp($get('odoo_template_id'))),
                     Select::make('odoo_template_id')
                         ->label('Toevoegen aan bestaande serie in Odoo')
                         ->searchable()
@@ -102,6 +102,15 @@ class OdooExportResource extends Resource
                         ->helperText(fn (OdooExport $record) => $record->price_source),
                 ]),
         ]);
+    }
+
+    private static function modelHelp(mixed $templateId): string
+    {
+        $attribute = $templateId ? OdooTemplate::query()->where('odoo_id', $templateId)->value('attribute') : null;
+
+        return $attribute && $attribute !== 'Uitvoering'
+            ? 'Deze serie gebruikt kenmerk "'.$attribute.'": vul de waarde in zoals bij de andere varianten, bijv. "43 inch".'
+            : 'Bij een serie de waarde van "Uitvoering", bijv. 85BZ35P.';
     }
 
     private static function preview(OdooExport $record, Get $get): string

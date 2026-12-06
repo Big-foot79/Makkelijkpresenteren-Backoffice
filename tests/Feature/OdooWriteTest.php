@@ -166,7 +166,7 @@ class OdooWriteTest extends TestCase
         $this->write($export, trial: false);
 
         $this->assertSame('failed', $export->fresh()->status);
-        $this->assertStringContainsString('geen kenmerk Uitvoering', $export->fresh()->message);
+        $this->assertStringContainsString('nog geen serie', $export->fresh()->message);
         $this->assertSame([], $this->odoo->writes());
     }
 
@@ -297,5 +297,54 @@ class OdooWriteTest extends TestCase
         $export->update(['odoo_template_id' => 700, 'status' => 'ready']);
         $this->write($export, trial: false);
         $this->assertSame('done', $export->fresh()->status, (string) $export->fresh()->message);
+    }
+
+    /** A series like the LH60: attribute "size", template priced on the 32", the 55" as a difference. */
+    private function sizeSeries(): void
+    {
+        $db = &$this->odoo->db;
+        $db['product.attribute'][7] = ['id' => 7, 'name' => 'size'];
+        $db['product.attribute.value'][50] = ['id' => 50, 'attribute_id' => 7, 'name' => '32 inch'];
+        $db['product.attribute.value'][51] = ['id' => 51, 'attribute_id' => 7, 'name' => '55 inch'];
+        $db['product.template'][725] = ['id' => 725, 'name' => 'Voorbeeld - LX60 Series -', 'list_price' => 325.62, 'attribute_line_ids' => [205]];
+        $db['product.template.attribute.line'][205] = ['id' => 205, 'product_tmpl_id' => 725, 'attribute_id' => 7, 'value_ids' => [50, 51]];
+        $db['product.template.attribute.value'][680] = ['id' => 680, 'product_tmpl_id' => 725, 'product_attribute_value_id' => 50, 'price_extra' => 0.0, 'name' => '32 inch'];
+        $db['product.template.attribute.value'][679] = ['id' => 679, 'product_tmpl_id' => 725, 'product_attribute_value_id' => 51, 'price_extra' => 289.26, 'name' => '55 inch'];
+        $db['product.product'][7496] = ['id' => 7496, 'product_tmpl_id' => 725, 'barcode' => '4900000000110', 'standard_price' => 0.0, 'product_template_attribute_value_ids' => [680]];
+        $db['product.product'][7495] = ['id' => 7495, 'product_tmpl_id' => 725, 'barcode' => '4900000000127', 'standard_price' => 0.0, 'product_template_attribute_value_ids' => [679]];
+    }
+
+    public function test_series_price_to_zero_keeps_every_variant_price(): void
+    {
+        $this->sizeSeries();
+        $series = new OdooSeries(OdooClient::make());
+
+        $this->assertStringContainsString('55 inch: 325.62 + 289.26 = 614.88', $series->zeroBasePrice(725, trial: true));
+        $this->assertSame([], $this->odoo->writes());
+
+        Setting::write('odoo.write', '1');
+        $series->zeroBasePrice(725, trial: false);
+
+        $this->assertEquals(0, $this->odoo->db['product.template'][725]['list_price']);
+        $this->assertEquals(325.62, $this->odoo->db['product.template.attribute.value'][680]['price_extra']);
+        $this->assertEquals(614.88, $this->odoo->db['product.template.attribute.value'][679]['price_extra']);
+    }
+
+    public function test_a_variant_in_a_series_with_its_own_attribute_and_base_price(): void
+    {
+        $this->sizeSeries();
+        Setting::write('odoo.write', '1');
+
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000134', 'LX4360', 400, 499));
+        $export->update(['odoo_template_id' => 725, 'model' => '43 inch', 'status' => 'ready']);
+        $this->write($export, trial: false);
+
+        $export->refresh();
+        $this->assertSame('done', $export->status, (string) $export->message);
+        $value = collect($this->odoo->db['product.attribute.value'])->firstWhere('name', '43 inch');
+        $this->assertSame(7, $value['attribute_id'], 'the series keeps its own attribute "size"');
+        $variant = $this->odoo->db['product.product'][$export->odoo_variant_id];
+        $ptav = $this->odoo->db['product.template.attribute.value'][$variant['product_template_attribute_value_ids'][0]];
+        $this->assertEquals(499 - 325.62, $ptav['price_extra'], 'on top of the series price, so the variant costs 499');
     }
 }

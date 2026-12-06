@@ -68,6 +68,7 @@ class OdooTest extends TestCase
         Http::fake([
             'odoo.example.test/json/2/product.tag/search_read' => Http::response([['id' => 1, 'name' => 'VOORBEELD'], ['id' => 2, 'name' => 'VX35']]),
             'odoo.example.test/json/2/product.category/search_read' => Http::response([['id' => 42, 'complete_name' => 'Video / Signage / Display']]),
+            'odoo.example.test/json/2/product.template.attribute.line/search_read' => fn (Request $r) => Http::response(($r['offset'] ?? 0) === 0 ? [['id' => 149, 'product_tmpl_id' => [617, 'x'], 'attribute_id' => [12, 'Uitvoering']]] : []),
             'odoo.example.test/json/2/product.template/search_read' => fn (Request $r) => Http::response(($r['offset'] ?? 0) === 0 ? $templates : []),
             'odoo.example.test/json/2/product.product/search_read' => fn (Request $r) => Http::response(($r['offset'] ?? 0) === 0 ? $variants : []),
             'odoo.example.test/json/2/product.template/search_count' => Http::response('4', 200, ['Content-Type' => 'application/json']),
@@ -93,6 +94,7 @@ class OdooTest extends TestCase
         $this->assertSame('supplier_ean', OdooVariant::where('odoo_id', 6737)->sole()->matched_by);
         $this->assertSame($other->id, OdooVariant::where('odoo_id', 6737)->value('product_id'));
         $this->assertSame(['VOORBEELD', 'VX35'], OdooTemplate::where('odoo_id', 617)->sole()->tags);
+        $this->assertSame('Uitvoering', OdooTemplate::where('odoo_id', 617)->sole()->attribute);
         $this->assertSame('Video / Signage / Display', OdooCategory::where('odoo_id', 42)->value('name'));
         $this->assertNull(OdooVariant::where('odoo_id', 7762)->value('barcode'));
 

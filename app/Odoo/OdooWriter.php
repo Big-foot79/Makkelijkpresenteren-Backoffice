@@ -95,25 +95,26 @@ class OdooWriter
     /** A value of "Uitvoering" in a series, like 85BZ35P in "Sony - BZ35L Series -". */
     private function variant(OdooExport $export): ?int
     {
-        $attributeId = $this->attributeId();
         $name = $export->templateName();
         $templateId = $export->odoo_template_id
             ?: ($this->odoo->search('product.template', [['name', '=', $name]], 1)[0] ?? null);
 
-        // Check the series before anything is created.
-        $line = $templateId ? $this->seriesLine((int) $templateId, $attributeId) : null;
+        // Check the series before anything is created. An existing series keeps its own attribute
+        // ("Uitvoering", or e.g. "size" with values like "55 inch"); a new series gets "Uitvoering".
+        $line = $templateId ? $this->seriesLine((int) $templateId) : null;
+        $attributeId = $line ? (int) (is_array($line['attribute_id']) ? $line['attribute_id'][0] : $line['attribute_id']) : $this->attributeId();
 
         $valueId = $this->odoo->search('product.attribute.value', [['attribute_id', '=', $attributeId], ['name', '=', $export->model]], 1)[0]
-            ?? $this->create('product.attribute.value', ['attribute_id' => $attributeId, 'name' => $export->model], "kenmerkwaarde \"Uitvoering: {$export->model}\"");
+            ?? $this->create('product.attribute.value', ['attribute_id' => $attributeId, 'name' => $export->model], "kenmerkwaarde \"{$export->model}\"");
 
         if (! $templateId) {
             $values = $this->templateValues($export, $name, 0.0);
             $values['attribute_line_ids'] = $valueId ? [[0, 0, ['attribute_id' => $attributeId, 'value_ids' => [[6, 0, [$valueId]]]]]] : [];
             $templateId = $this->create('product.template', $values, "nieuwe serie \"{$name}\" met Uitvoering {$export->model}");
         } elseif ($valueId && in_array($valueId, $line['value_ids'], true)) {
-            $this->steps[] = "Uitvoering {$export->model} staat al in de serie";
+            $this->steps[] = "{$export->model} staat al in de serie";
         } else {
-            $this->apply('product.template.attribute.line', $line['id'], ['value_ids' => [[4, $valueId]]], "Uitvoering {$export->model} toegevoegd aan de serie");
+            $this->apply('product.template.attribute.line', $line['id'], ['value_ids' => [[4, $valueId]]], "{$export->model} toegevoegd aan de serie");
         }
 
         if (! $templateId || ! $valueId || $this->trial) {
@@ -137,22 +138,21 @@ class OdooWriter
         return (int) $variant['id'];
     }
 
-    /** The "Uitvoering" line of an existing template; refuses templates where adding a variant is not safe. */
-    private function seriesLine(int $templateId, int $attributeId): array
+    /** The one attribute line of an existing series; refuses templates where adding a variant is not safe. */
+    private function seriesLine(int $templateId): array
     {
         $lines = $this->odoo->searchRead('product.template.attribute.line', [['product_tmpl_id', '=', $templateId]], ['id', 'attribute_id', 'value_ids']);
-        $line = collect($lines)->first(fn ($l) => (int) (is_array($l['attribute_id']) ? $l['attribute_id'][0] : $l['attribute_id']) === $attributeId);
 
         if (count($lines) > 1) {
-            throw new RuntimeException('Deze serie heeft meer kenmerken dan alleen Uitvoering: voeg de variant in Odoo zelf toe.');
+            throw new RuntimeException('Deze serie heeft meer dan één kenmerk: voeg de variant in Odoo zelf toe.');
         }
 
-        if (! $line) {
+        if ($lines === []) {
             // Adding an attribute to a template that already has a product would make Odoo replace that product.
-            throw new RuntimeException('Dit product in Odoo heeft (nog) geen kenmerk Uitvoering. Een kenmerk toevoegen laat Odoo het bestaande product vervangen; dat raakt offertes. Maak er in Odoo eerst een serie van, of kies een nieuwe serie.');
+            throw new RuntimeException('Dit product in Odoo is nog geen serie (geen kenmerk). Gebruik eerst "Tot serie maken" in het Odoo-rapport; dat houdt het bestaande product.');
         }
 
-        return $line;
+        return $lines[0];
     }
 
     /** Price of a variant in a series: price_extra on its attribute value, on top of the template price. */

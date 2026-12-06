@@ -93,6 +93,12 @@ class FakeOdoo
 
     private function present(string $model, array $row): array
     {
+        if ($model === 'product.product') {
+            // Like Odoo: sales price = template price + the variant's price_extra.
+            $row['lst_price'] = (float) ($this->db['product.template'][$row['product_tmpl_id']]['list_price'] ?? 0)
+                + array_sum(array_map(fn ($id) => (float) $this->db['product.template.attribute.value'][$id]['price_extra'], $row['product_template_attribute_value_ids'] ?? []));
+        }
+
         foreach (['product_tmpl_id', 'attribute_id'] as $m2o) {
             if (isset($row[$m2o]) && is_int($row[$m2o])) {
                 $row[$m2o] = [$row[$m2o], 'naam'];
