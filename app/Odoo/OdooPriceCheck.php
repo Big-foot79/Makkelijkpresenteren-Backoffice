@@ -6,12 +6,13 @@ use App\Enums\TaskKind;
 use App\Enums\TaskStatus;
 use App\Models\OdooExport;
 use App\Models\OdooVariant;
+use App\Models\SupplierItem;
 use App\Models\Task;
 use App\Pricing\PurchasePrice;
 
 /**
- * After each Odoo fetch: (1) for variants linked to a backoffice product, is Odoo's cost price still the
- * expected purchase? (2) did someone change by hand in Odoo what the backoffice wrote? Neither changes
+ * After each Odoo fetch: (1) which distributors carry each Odoo barcode, and is Odoo's cost price still
+ * the expected purchase (of the linked shop product, or else of the distributors for that barcode)? (2) did someone change by hand in Odoo what the backoffice wrote? Neither changes
  * Odoo; (1) shows in the Odoo report, (2) becomes one task.
  */
 class OdooPriceCheck
@@ -25,19 +26,35 @@ class OdooPriceCheck
     {
         $this->prices->flush();
         $differs = 0;
+        $atSupplier = 0;
 
-        OdooVariant::query()->whereNotNull('product_id')->with('product')->each(function (OdooVariant $v) use (&$differs) {
-            $expected = $this->prices->forProduct($v->product)['expected'] ?? null;
+        // Which distributors carry each barcode (also for Odoo-only assortment, e.g. Audiobizz).
+        $carriers = SupplierItem::query()->join('suppliers', 'suppliers.id', '=', 'supplier_items.supplier_id')
+            ->whereIn('supplier_items.ean', OdooVariant::query()->whereNotNull('barcode')->select('barcode'))
+            ->where('supplier_items.is_listed', true)
+            ->get(['supplier_items.ean', 'suppliers.name'])
+            ->groupBy('ean')
+            ->map(fn ($rows) => $rows->pluck('name')->unique()->sort()->implode(', '));
+
+        OdooVariant::query()->with('product')->each(function (OdooVariant $v) use ($carriers, &$differs, &$atSupplier) {
+            // Linked to a shop product: its expected purchase; otherwise what the distributors ask for this barcode.
+            $purchase = $v->product ? $this->prices->forProduct($v->product) : ($v->barcode && $carriers->has($v->barcode) ? $this->prices->forEan($v->barcode) : null);
+            $expected = $purchase['expected'] ?? null;
             $cost = $v->cost_price !== null ? (float) $v->cost_price : null;
             $isOff = $expected !== null && ($cost === null || $cost == 0.0 || abs($expected - $cost) > max(1.0, $expected * self::TOLERANCE));
 
-            $v->forceFill(['expected_cost' => $expected, 'cost_differs' => $isOff])->saveQuietly();
+            $v->forceFill([
+                'suppliers' => $v->barcode ? $carriers->get($v->barcode) : null,
+                'expected_cost' => $expected,
+                'cost_differs' => $isOff,
+            ])->saveQuietly();
             $differs += $isOff ? 1 : 0;
+            $atSupplier += $v->barcode && $carriers->has($v->barcode) ? 1 : 0;
         });
 
         $changed = $this->changedByHand();
 
-        return "kostprijs wijkt af: {$differs}".($changed ? ", met de hand gewijzigd: {$changed}" : '');
+        return "{$atSupplier} varianten bij een leverancier, kostprijs wijkt af: {$differs}".($changed ? ", met de hand gewijzigd: {$changed}" : '');
     }
 
     /** Compare what the backoffice last wrote per variant with what Odoo has now. */

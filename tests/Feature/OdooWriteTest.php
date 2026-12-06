@@ -347,4 +347,25 @@ class OdooWriteTest extends TestCase
         $ptav = $this->odoo->db['product.template.attribute.value'][$variant['product_template_attribute_value_ids'][0]];
         $this->assertEquals(499 - 325.62, $ptav['price_extra'], 'on top of the series price, so the variant costs 499');
     }
+
+    public function test_odoo_only_products_are_checked_against_the_distributors(): void
+    {
+        // Not in the shop, only at a distributor (like Audiobizz for AUDAC): its price list is the reference.
+        $this->item('4900000000141', 'NX204', 317.47, 510);
+        OdooTemplate::create(['odoo_id' => 900, 'name' => 'Voorbeeld - NX series -']);
+        $same = OdooVariant::create(['odoo_id' => 9001, 'odoo_template_id' => 900, 'name' => 'NX204', 'barcode' => '4900000000141', 'cost_price' => 317.47]);
+        $this->item('4900000000158', 'NX222', 400);
+        $old = OdooVariant::create(['odoo_id' => 9002, 'odoo_template_id' => 900, 'name' => 'NX222', 'barcode' => '4900000000158', 'cost_price' => 373.50]);
+        $nowhere = OdooVariant::create(['odoo_id' => 9003, 'odoo_template_id' => 900, 'name' => 'NX240', 'barcode' => '4900000000165', 'cost_price' => 404.63]);
+
+        $summary = app(OdooPriceCheck::class)->run();
+
+        $this->assertStringContainsString('2 varianten bij een leverancier, kostprijs wijkt af: 1', $summary);
+        $this->assertSame('Distri', $same->fresh()->suppliers);
+        $this->assertFalse($same->fresh()->cost_differs);
+        $this->assertTrue($old->fresh()->cost_differs);
+        $this->assertEquals(400, $old->fresh()->expected_cost);
+        $this->assertNull($nowhere->fresh()->suppliers);
+        $this->assertFalse($nowhere->fresh()->cost_differs);
+    }
 }

@@ -9,7 +9,7 @@ use App\Filament\Resources\Products\ProductResource;
 use App\Jobs\ApplyOdooNames;
 use App\Models\OdooTemplate;
 use App\Models\OdooVariant;
-use App\Models\Product;
+use App\Models\SupplierItem;
 use App\Odoo\OdooClient;
 use App\Odoo\OdooProposal;
 use BackedEnum;
@@ -59,7 +59,10 @@ class OdooTemplateResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->withCount(['variants as linked_count' => fn (Builder $q) => $q->whereNotNull('product_id')]))
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount([
+                'variants as linked_count' => fn (Builder $q) => $q->whereNotNull('product_id'),
+                'variants as supplier_count' => fn (Builder $q) => $q->whereNotNull('suppliers'),
+            ]))
             ->defaultSort('odoo_created_at', 'desc')
             ->columns([
                 TextColumn::make('name')->label('Naam in Odoo')->searchable()->wrap()
@@ -70,7 +73,10 @@ class OdooTemplateResource extends Resource
                     ->formatStateUsing(fn (string $state) => OdooTemplate::FINDINGS[$state] ?? $state)
                     ->color(fn (string $state) => in_array($state, ['naming', 'no_barcode', 'series_price'], true) ? 'gray' : 'warning'),
                 TextColumn::make('variant_count')->label('Varianten')->alignEnd()
-                    ->description(fn (OdooTemplate $record) => $record->linked_count ? "{$record->linked_count} in backoffice" : null),
+                    ->description(fn (OdooTemplate $record) => collect([
+                        $record->linked_count ? "{$record->linked_count} in shop" : null,
+                        $record->supplier_count ? "{$record->supplier_count} bij leverancier" : null,
+                    ])->filter()->implode(' · ') ?: null),
                 TextColumn::make('created_by')->label('Aangemaakt door')->placeholder('—')
                     ->description(fn (OdooTemplate $record) => $record->odoo_created_at?->timezone('Europe/Amsterdam')->format('d-m-Y')),
                 TextColumn::make('tags')->label('Tags')->badge()->color('gray')->toggleable(isToggledHiddenByDefault: true),
@@ -91,11 +97,19 @@ class OdooTemplateResource extends Resource
                     ->icon(Heroicon::OutlinedCurrencyEuro)
                     ->visible(fn () => auth()->user()?->isAdmin())
                     ->requiresConfirmation()
-                    ->modalDescription('Voor de varianten die aan een backofficeproduct gekoppeld zijn komt een voorstel onder Odoo → Naar Odoo: kostprijs = verwachte inkoop, verkoopprijs = adviesprijs, anders de huidige prijs in Odoo (of kostprijs + 30% als die lager is). Daar doe je de proefrun en het schrijven.')
+                    ->modalDescription('Voor de varianten die aan een backofficeproduct gekoppeld zijn of bij een leverancier staan (bijv. Audiobizz) komt een voorstel onder Odoo → Naar Odoo: kostprijs = verwachte inkoop, verkoopprijs = adviesprijs, anders de huidige prijs in Odoo (of kostprijs + 30% als die lager is). Daar doe je de proefrun en het schrijven.')
                     ->action(function (Collection $records) {
-                        $products = OdooVariant::query()->whereIn('odoo_template_id', $records->pluck('odoo_id'))->whereNotNull('product_id')->with('product')->get()->pluck('product')->filter()->unique('id');
-                        $products->each(fn (Product $p) => app(OdooProposal::class)->forProduct($p, auth()->user()));
-                        Notification::make()->title("{$products->count()} voorstellen onder Naar Odoo")->success()
+                        $variants = OdooVariant::query()->whereIn('odoo_template_id', $records->pluck('odoo_id'))->whereNotNull('barcode')
+                            ->where(fn ($q) => $q->whereNotNull('product_id')->orWhereNotNull('suppliers'))->with('product')->get();
+                        $count = 0;
+                        foreach ($variants as $v) {
+                            $item = $v->product ? null : SupplierItem::query()->where('ean', $v->barcode)->where('is_listed', true)->orderBy('net_price')->first();
+                            if ($v->product || $item) {
+                                $v->product ? app(OdooProposal::class)->forProduct($v->product, auth()->user()) : app(OdooProposal::class)->forSupplierItem($item, auth()->user());
+                                $count++;
+                            }
+                        }
+                        Notification::make()->title("{$count} voorstellen onder Naar Odoo")->success()
                             ->actions([Action::make('open')->label('Bekijken')->url(OdooExportResource::getUrl('index'))])->send();
                     })
                     ->deselectRecordsAfterCompletion(),
@@ -156,10 +170,13 @@ class OdooTemplateResource extends Resource
                         })
                         ->color('warning')
                         ->placeholder('klopt')
-                        ->visible(fn (OdooVariant $record) => $record->product_id !== null),
+                        ->visible(fn (OdooVariant $record) => $record->product_id !== null || $record->suppliers !== null),
                     TextEntry::make('product.name')->label('In backoffice')->placeholder('niet gekoppeld')
                         ->url(fn (OdooVariant $record) => $record->product_id ? ProductResource::getUrl('view', ['record' => $record->product_id]) : null)
-                        ->helperText(fn (OdooVariant $record) => $record->matched_by === 'supplier_ean' ? 'via de EAN van een distributeur' : null),
+                        ->helperText(fn (OdooVariant $record) => collect([
+                            $record->matched_by === 'supplier_ean' ? 'via de EAN van een distributeur' : null,
+                            $record->suppliers ? 'Bij: '.$record->suppliers : null,
+                        ])->filter()->implode(' · ') ?: null),
                 ]),
             ]),
         ]);

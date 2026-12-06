@@ -29,7 +29,9 @@ Elke nacht om 03:45, of met Nu ophalen:
 - hun varianten: naam, barcode, interne referentie, kostprijs en verkoopprijs.
 
 Een variant wordt gekoppeld aan het backofficeproduct met dezelfde EAN, of met die barcode als
-"andere EAN bij een distributeur". Op het productscherm staat dan "In Odoo". Wat in Odoo
+"andere EAN bij een distributeur". Op het productscherm staat dan "In Odoo". Daarnaast zoekt de
+backoffice elke barcode op bij de distributeurs, ook voor assortiment dat niet in de shop staat
+(bijv. AUDAC en Sennheiser bij Audiobizz): bij de variant staat dan "Bij: Audiobizz". Wat in Odoo
 gearchiveerd wordt, verdwijnt uit de kopie in de backoffice.
 
 ## Odoo-rapport
@@ -113,8 +115,9 @@ prijs per variant. Elke variant houdt dezelfde prijs; de backoffice controleert 
 
 Na elke ophaalrun vergelijkt de backoffice, zonder iets in Odoo te veranderen:
 
-- **Kostprijs wijkt af** (tabblad): bij varianten die aan een backofficeproduct gekoppeld zijn,
-  verschilt de kostprijs in Odoo meer dan 2% (en minstens € 1) van de verwachte inkoop. Selecteer
+- **Kostprijs wijkt af** (tabblad): de kostprijs in Odoo verschilt meer dan 2% (en minstens € 1)
+  van de verwachte inkoop: die van het gekoppelde shopproduct, of anders de laagste prijs bij de
+  distributeurs voor die barcode (zo komen de maandelijkse wijzigingen van Audiobizz boven). Selecteer
   en kies **Prijzen bijwerken**: er komen voorstellen onder Naar Odoo. De verkoopprijs wordt daar de
   adviesprijs; zonder adviesprijs blijft de huidige prijs in Odoo staan, tenzij die onder
   kostprijs + 30% zit.

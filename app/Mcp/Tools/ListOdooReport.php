@@ -33,6 +33,8 @@ class ListOdooReport extends Tool
                 'templates' => $templates->count(),
                 'variants' => OdooVariant::query()->count(),
                 'variants_linked' => OdooVariant::query()->whereNotNull('product_id')->count(),
+                'variants_at_a_supplier' => OdooVariant::query()->whereNotNull('suppliers')->count(),
+                'variants_cost_differs' => OdooVariant::query()->where('cost_differs', true)->count(),
                 'to_clean_up' => $templates->whereNotNull('findings_since')->count(),
                 'by_finding' => collect(OdooTemplate::FINDINGS)->map(fn ($label, $key) => $templates->filter(fn ($t) => in_array($key, $t->findings ?? [], true))->count())->all(),
                 'to_clean_up_by_creator' => $templates->whereNotNull('findings_since')->countBy('created_by')->all(),
@@ -69,6 +71,8 @@ class ListOdooReport extends Tool
                     'sales_price' => $x->sales_price,
                     'backoffice_product' => $x->product?->name,
                     'matched_by' => $x->matched_by,
+                    'suppliers' => $x->suppliers,
+                    'expected_cost' => $x->expected_cost,
                 ])->all(),
             ])->all(),
         ]);
