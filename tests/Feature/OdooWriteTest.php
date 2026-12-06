@@ -8,11 +8,13 @@ use App\Filament\Resources\OdooExports\Pages\ListOdooExports;
 use App\Filament\Resources\SupplierItems\Pages\ListSupplierItems;
 use App\Jobs\ApplyOdooNames;
 use App\Jobs\WriteToOdoo;
+use App\Models\BrandTerm;
 use App\Models\JobRun;
 use App\Models\OdooCategory;
 use App\Models\OdooExport;
 use App\Models\OdooTemplate;
 use App\Models\OdooVariant;
+use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Supplier;
@@ -360,12 +362,60 @@ class OdooWriteTest extends TestCase
 
         $summary = app(OdooPriceCheck::class)->run();
 
-        $this->assertStringContainsString('2 varianten bij een leverancier, kostprijs wijkt af: 1', $summary);
+        $this->assertStringContainsString('2 varianten bij een leverancier, 0 herkend op modelnummer in een prijslijst, kostprijs wijkt af: 1', $summary);
         $this->assertSame('Distri', $same->fresh()->suppliers);
         $this->assertFalse($same->fresh()->cost_differs);
         $this->assertTrue($old->fresh()->cost_differs);
         $this->assertEquals(400, $old->fresh()->expected_cost);
         $this->assertNull($nowhere->fresh()->suppliers);
         $this->assertFalse($nowhere->fresh()->cost_differs);
+    }
+
+    public function test_products_without_barcode_are_recognised_on_model_number_in_a_brand_list(): void
+    {
+        $list = PriceList::create(['name' => 'Voorbeeld lijstprijzen', 'brand' => 'Voorbeeld', 'file_path' => 'x.xlsx', 'status' => 'imported']);
+        $list->items()->createMany([
+            ['mpn' => 'CX-Z 2K4', 'msrp' => 3120],
+            ['mpn' => 'PL-DX24-BK', 'msrp' => 830],
+            ['mpn' => 'PL-DX24-YM-BK', 'msrp' => 104],
+            ['mpn' => 'AD-C4T-ZB-WH', 'msrp' => 192],
+        ]);
+        BrandTerm::create(['brand' => 'Voorbeeld', 'discount_percent' => 37]);
+
+        $make = function (int $id, string $template, string $value, float $price, float $cost = 0) {
+            OdooTemplate::firstOrCreate(['odoo_id' => $id], ['name' => $template]);
+
+            return OdooVariant::create(['odoo_id' => $id * 10 + random_int(0, 9), 'odoo_template_id' => $id, 'name' => "{$template} ({$value})", 'sales_price' => $price, 'cost_price' => $cost]);
+        };
+        $amp = $make(1, 'Voorbeeld - CX-Z Series Amplifiers -', '2K4', 3121, 1966.23);
+        $speaker = $make(2, 'Voorbeeld - Performance Serie -', 'PL-DX24, Zwart', 830);
+        $mount = $make(3, 'Voorbeeld - Performance Serie DC - Yoke Mount -', 'PL-DX24, Zwart', 104);
+        $ceiling = $make(4, 'Voorbeeld - AD-C Series -', 'C4T-ZB', 193);
+        $other = $make(5, 'Voorbeeld - Losse Beugel -', 'PL-DX24, Zwart', 177); // a mount without its own list row
+
+        app(OdooPriceCheck::class)->run();
+
+        $this->assertSame('CX-Z 2K4', $amp->fresh()->list_model);
+        $this->assertEquals(1965.60, $amp->fresh()->expected_cost, '3120 minus 37%');
+        $this->assertFalse($amp->fresh()->cost_differs);
+        $this->assertSame('PL-DX24-BK', $speaker->fresh()->list_model);
+        $this->assertTrue($speaker->fresh()->cost_differs, 'cost 0 in Odoo');
+        $this->assertSame('PL-DX24-YM-BK', $mount->fresh()->list_model, 'Yoke Mount is -YM');
+        $this->assertSame('AD-C4T-ZB-WH', $ceiling->fresh()->list_model, 'only exists in white');
+        $this->assertNull($other->fresh()->list_model, 'price too far from the speaker: another product');
+        $this->assertSame('Prijslijst Voorbeeld', $speaker->fresh()->suppliers);
+
+        // Prices to Odoo by variant id (there is no barcode).
+        Setting::write('odoo.write', '1');
+        $this->odoo->db['product.product'][$speaker->odoo_id] = ['id' => $speaker->odoo_id, 'product_tmpl_id' => 700, 'barcode' => false, 'standard_price' => 0.0, 'product_template_attribute_value_ids' => []];
+        $export = app(OdooProposal::class)->forOdooVariant($speaker->fresh());
+        $this->assertSame('prices', $export->plannedAction());
+        $this->assertEquals(522.90, $export->cost_price);
+        $this->assertEquals(830, $export->sales_price);
+
+        $this->write($export, trial: false);
+        $this->assertSame('done', $export->fresh()->status, (string) $export->fresh()->message);
+        $this->assertEquals(522.90, $this->odoo->db['product.product'][$speaker->odoo_id]['standard_price']);
+        $this->assertEquals(830, $this->odoo->db['product.template'][700]['list_price']);
     }
 }

@@ -38,7 +38,12 @@ class OdooWriter
             throw new RuntimeException('Ontbreekt: '.implode(', ', $missing));
         }
 
-        $existing = $export->ean ? $this->odoo->searchRead('product.product', [['barcode', '=', $export->ean]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 2) : [];
+        $existing = match (true) {
+            filled($export->ean) => $this->odoo->searchRead('product.product', [['barcode', '=', $export->ean]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 2),
+            // Recognised on model number (no barcode): the variant itself.
+            $export->odoo_variant_id !== null => $this->odoo->searchRead('product.product', [['id', '=', $export->odoo_variant_id]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 1),
+            default => [],
+        };
 
         if (count($existing) > 1) {
             throw new RuntimeException("Barcode {$export->ean} staat op meer dan één product in Odoo: eerst opruimen (Odoo-rapport, dubbele barcode).");

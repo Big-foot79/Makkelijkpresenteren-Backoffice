@@ -99,6 +99,28 @@ uitvoering, de serie krijgt prijs 0 (zoals de Sony BZ35L). De backoffice control
 het product behouden bleef. Andere maten voeg je toe met Naar Odoo → bestaande serie.
 Met schrijven uit is het een proefrun.
 
+## Producten zonder barcode: herkennen op modelnummer
+
+Veel Q-SYS-producten hebben in Odoo geen barcode. Lees de lijstprijzen in als prijslijst met merk
+**Q-SYS** (Inkoop → Prijslijsten, de "Q-SYS LIST PRICE List" van QSC EMEA). Bij elke ophaalrun
+herkent de backoffice dan de Odoo-varianten op modelnummer, ook in de korte schrijfwijze van Odoo:
+
+| In Odoo | In de lijst |
+|---|---|
+| Q-SYS - CX-Q Series Amplifiers - (2K4) | CX-Q 2K4 |
+| QSC - AD-P - (P4T, Zwart) | AD-P4T-BK |
+| Q-SYS - Performance Serie DC - Yoke Mount - (PL-DC24, Zwart) | PL-DC24-YM-BK |
+| QSC - AD-C Series - (C4T-ZB) | AD-C4T-ZB-WH (bestaat alleen in wit) |
+
+Een match telt niet als de prijs in Odoo meer dan 35% van de lijstprijs afwijkt: dan is het
+waarschijnlijk een ander product (een beugel in plaats van de luidspreker). QSC en Q-SYS gelden als
+hetzelfde merk.
+
+Bij de variant staat dan "Bij: Prijslijst Q-SYS (CX-Q 2K4, lijstprijs € …)". De verwachte
+kostprijs is de lijstprijs min de korting van Q-SYS onder **Merkafspraken**; zonder merkafspraak
+wordt alleen de lijstprijs getoond. **Prijzen bijwerken** zet kostprijs en verkoopprijs
+(lijstprijs) via Naar Odoo, op het product zelf (zonder barcode).
+
 ## Series met een ander kenmerk of een serieprijs
 
 Niet elke serie gebruikt "Uitvoering". De LH60 van iiyama gebruikt bijvoorbeeld "size" met waarden

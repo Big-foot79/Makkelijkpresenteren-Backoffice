@@ -4,6 +4,7 @@ namespace App\Odoo;
 
 use App\Enums\TaskKind;
 use App\Enums\TaskStatus;
+use App\Models\BrandTerm;
 use App\Models\OdooExport;
 use App\Models\OdooVariant;
 use App\Models\SupplierItem;
@@ -36,15 +37,32 @@ class OdooPriceCheck
             ->groupBy('ean')
             ->map(fn ($rows) => $rows->pluck('name')->unique()->sort()->implode(', '));
 
-        OdooVariant::query()->with('product')->each(function (OdooVariant $v) use ($carriers, &$differs, &$atSupplier) {
+        $models = new ModelMatcher;
+        $byModel = 0;
+
+        OdooVariant::query()->with(['product', 'template:odoo_id,name'])->each(function (OdooVariant $v) use ($carriers, $models, &$differs, &$atSupplier, &$byModel) {
             // Linked to a shop product: its expected purchase; otherwise what the distributors ask for this barcode.
             $purchase = $v->product ? $this->prices->forProduct($v->product) : ($v->barcode && $carriers->has($v->barcode) ? $this->prices->forEan($v->barcode) : null);
             $expected = $purchase['expected'] ?? null;
+
+            // Not in the shop and not at a distributor: recognise it on model number in a brand's price list
+            // (Q-SYS: list price; cost = list price minus the brand's discount under Merkafspraken).
+            $match = ! $v->product && ! ($v->barcode && $carriers->has($v->barcode)) && $v->template
+                ? $models->match($v->template->name, $v->name, $v->sales_price !== null ? (float) $v->sales_price : null)
+                : null;
+
+            if ($match) {
+                $discount = (float) (BrandTerm::forBrand($match['brand'])?->discount_percent ?? 0);
+                $expected = $discount > 0 && $match['item']->msrp ? round((float) $match['item']->msrp * (1 - $discount / 100), 2) : null;
+                $byModel++;
+            }
             $cost = $v->cost_price !== null ? (float) $v->cost_price : null;
             $isOff = $expected !== null && ($cost === null || $cost == 0.0 || abs($expected - $cost) > max(1.0, $expected * self::TOLERANCE));
 
             $v->forceFill([
-                'suppliers' => $v->barcode ? $carriers->get($v->barcode) : null,
+                'suppliers' => $match ? 'Prijslijst '.$match['brand'] : ($v->barcode ? $carriers->get($v->barcode) : null),
+                'list_model' => $match['item']->mpn ?? null,
+                'advice_price' => $match['item']->msrp ?? null,
                 'expected_cost' => $expected,
                 'cost_differs' => $isOff,
             ])->saveQuietly();
@@ -54,7 +72,7 @@ class OdooPriceCheck
 
         $changed = $this->changedByHand();
 
-        return "{$atSupplier} varianten bij een leverancier, kostprijs wijkt af: {$differs}".($changed ? ", met de hand gewijzigd: {$changed}" : '');
+        return "{$atSupplier} varianten bij een leverancier, {$byModel} herkend op modelnummer in een prijslijst, kostprijs wijkt af: {$differs}".($changed ? ", met de hand gewijzigd: {$changed}" : '');
     }
 
     /** Compare what the backoffice last wrote per variant with what Odoo has now. */

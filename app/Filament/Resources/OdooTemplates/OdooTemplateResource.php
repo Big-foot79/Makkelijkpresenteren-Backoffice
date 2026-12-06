@@ -101,6 +101,7 @@ class OdooTemplateResource extends Resource
                     ->action(function (Collection $records) {
                         $variants = OdooVariant::query()->whereIn('odoo_template_id', $records->pluck('odoo_id'))->whereNotNull('barcode')
                             ->where(fn ($q) => $q->whereNotNull('product_id')->orWhereNotNull('suppliers'))->with('product')->get();
+                        $byModel = OdooVariant::query()->whereIn('odoo_template_id', $records->pluck('odoo_id'))->whereNotNull('list_model')->get();
                         $count = 0;
                         foreach ($variants as $v) {
                             $item = $v->product ? null : SupplierItem::query()->where('ean', $v->barcode)->where('is_listed', true)->orderBy('net_price')->first();
@@ -109,6 +110,8 @@ class OdooTemplateResource extends Resource
                                 $count++;
                             }
                         }
+                        $byModel->each(fn (OdooVariant $v) => app(OdooProposal::class)->forOdooVariant($v, auth()->user()));
+                        $count += $byModel->count();
                         Notification::make()->title("{$count} voorstellen onder Naar Odoo")->success()
                             ->actions([Action::make('open')->label('Bekijken')->url(OdooExportResource::getUrl('index'))])->send();
                     })
@@ -175,7 +178,7 @@ class OdooTemplateResource extends Resource
                         ->url(fn (OdooVariant $record) => $record->product_id ? ProductResource::getUrl('view', ['record' => $record->product_id]) : null)
                         ->helperText(fn (OdooVariant $record) => collect([
                             $record->matched_by === 'supplier_ean' ? 'via de EAN van een distributeur' : null,
-                            $record->suppliers ? 'Bij: '.$record->suppliers : null,
+                            $record->suppliers ? 'Bij: '.$record->suppliers.($record->list_model ? " ({$record->list_model}, lijstprijs € ".number_format((float) $record->advice_price, 2, ',', '.').')' : '') : null,
                         ])->filter()->implode(' · ') ?: null),
                 ]),
             ]),

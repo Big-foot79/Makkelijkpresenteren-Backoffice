@@ -16,6 +16,7 @@ class OdooVariant extends Model
             'cost_price' => 'decimal:2',
             'sales_price' => 'decimal:2',
             'expected_cost' => 'decimal:2',
+            'advice_price' => 'decimal:2',
             'cost_differs' => 'boolean',
             'fetched_at' => 'datetime',
         ];

@@ -49,6 +49,32 @@ class OdooProposal
         ], $item->ean ? $this->prices->forEan($item->ean) : ['expected' => (float) $item->net_price, 'label' => 'Distributeur '.$item->supplier?->name, 'msrp' => $item->msrp ? ['price' => (float) $item->msrp] : null], $user);
     }
 
+    /**
+     * A product only in Odoo, recognised on model number in a brand's price list (e.g. Q-SYS):
+     * cost = list price minus the brand's discount (else unchanged), sales price = list price.
+     */
+    public function forOdooVariant(OdooVariant $variant, ?User $user = null): OdooExport
+    {
+        $export = OdooExport::query()->where('odoo_variant_id', $variant->odoo_id)->whereIn('status', ['draft', 'ready', 'failed'])->first()
+            ?? new OdooExport(['status' => 'draft', 'created_by' => $user?->id]);
+
+        $export->fill([
+            'ean' => null,
+            'odoo_variant_id' => $variant->odoo_id,
+            'brand' => str_replace('Prijslijst ', '', (string) $variant->suppliers) ?: null,
+            'model' => $variant->list_model,
+            'cost_price' => $variant->expected_cost ?? $variant->cost_price,
+            'cost_source' => $variant->expected_cost !== null ? 'Lijstprijs min merkkorting' : 'Huidige kostprijs in Odoo (geen merkkorting ingesteld)',
+            'sales_price' => $variant->advice_price ?? $variant->sales_price,
+            'price_source' => $variant->advice_price !== null ? 'Lijstprijs '.$variant->list_model : 'Huidige prijs in Odoo',
+            'message' => null,
+        ]);
+        $export->status = $export->missing() === [] ? 'ready' : 'draft';
+        $export->save();
+
+        return $export;
+    }
+
     private function make(array $base, ?array $purchase, ?User $user): OdooExport
     {
         // One open proposal per EAN: choosing "Naar Odoo" again refreshes it.

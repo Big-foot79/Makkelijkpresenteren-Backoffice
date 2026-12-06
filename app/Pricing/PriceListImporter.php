@@ -18,7 +18,7 @@ class PriceListImporter
     /** Header words that point to a field; the first match wins. */
     private const GUESSES = [
         'ean' => ['ean', 'gtin', 'barcode', 'upc'],
-        'mpn' => ['model suffix', 'mpn', 'mfpn', 'mfr part', 'manufacturer part', 'fabrikantnummer', 'part number', 'partnumber', 'part no', 'artikelnummer', 'artikelnr', 'art.nr', 'model', 'product code', 'productcode', 'sku', 'type'],
+        'mpn' => ['=product', 'model suffix', 'mpn', 'mfpn', 'mfr part', 'manufacturer part', 'fabrikantnummer', 'part number', 'partnumber', 'part no', 'artikelnummer', 'artikelnr', 'art.nr', 'model', 'product code', 'productcode', 'sku', 'type'],
         'brand' => ['merk', 'brand', 'fabrikant', 'manufacturer', 'vendor'],
         'description' => ['omschrijving', 'description', 'productnaam', 'product name', 'naam', 'name'],
         'msrp' => ['adviesprijs', 'advies', 'msrp', 'rrp', 'srp', 'catalogus', 'list price', 'listprice', 'retail', 'consumentenprijs', 'bruto', 'end user'],
@@ -118,7 +118,8 @@ class PriceListImporter
         foreach (self::GUESSES as $field => $words) {
             foreach ($words as $word) {
                 foreach ($lower as $index => $header) {
-                    if ($header !== '' && ! isset($taken[$index]) && str_contains($header, $word)) {
+                    $hit = str_starts_with($word, '=') ? $header === substr($word, 1) : str_contains($header, $word);
+                    if ($header !== '' && ! isset($taken[$index]) && $hit) {
                         $columns[$field] = $index;
                         $taken[$index] = true;
 
@@ -173,6 +174,7 @@ class PriceListImporter
             $headerEan = isset($sheetColumns['ean']) ? mb_strtolower(trim(self::mergedHeaders($path, $sheet, $headerRow)[$sheetColumns['ean']] ?? '')) : null;
             // Until a product group heading comes along, the sheet is the group (when there are several).
             $category = count($sheets) > 1 ? Parse::text($sheetNames[$sheet] ?? null, 150) : null;
+            $headerCells = self::mergedHeaders($path, $sheet, $headerRow);
 
             foreach (Spreadsheet::rows($path, $sheet) as $number => $cells) {
                 if ($number <= $headerRow) {
@@ -189,13 +191,24 @@ class PriceListImporter
                     continue;
                 }
 
+                // A product group heading on its own row ("AcousticCoverage™ Ceiling Series").
+                $filled = array_values(array_filter($cells, fn ($c) => trim((string) $c) !== ''));
+                if (count($filled) === 1 && blank($get('mpn')) && blank($get('ean')) && blank($get('msrp')) && blank($get('purchase_price'))) {
+                    $category = Parse::text($filled[0], 150);
+
+                    continue;
+                }
+
+                // A column without a header in front of the data that holds a remark ("EOL with stock" before the model).
+                $loose = collect($cells)->filter(fn ($c, $i) => $i < min($sheetColumns) && trim((string) $c) !== '' && trim($headerCells[$i] ?? '') === '')->implode(' ');
+
                 $row = [
                     'ean' => Parse::ean($get('ean')),
                     'mpn' => Parse::text($get('mpn'), 100),
                     'brand' => Brands::canonical(Parse::text($get('brand'), 100)),
                     'description' => Parse::description($get('description'), 255),
                     'category' => $category,
-                    'note' => Parse::text($get('note'), 255),
+                    'note' => Parse::text(trim(($get('note') ?? '').' '.$loose) ?: null, 255),
                     'msrp' => Parse::decimal($get('msrp')),
                     'purchase_price' => Parse::decimal($get('purchase_price')),
                 ];

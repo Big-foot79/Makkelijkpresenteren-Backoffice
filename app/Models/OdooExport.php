@@ -58,7 +58,11 @@ class OdooExport extends Model
     /** The Odoo variant with this EAN, when the product is already in Odoo. */
     public function existingVariant(): ?OdooVariant
     {
-        return $this->ean ? OdooVariant::query()->where('barcode', $this->ean)->first() : null;
+        return match (true) {
+            filled($this->ean) => OdooVariant::query()->where('barcode', $this->ean)->first(),
+            $this->odoo_variant_id !== null => OdooVariant::query()->where('odoo_id', $this->odoo_variant_id)->first(),
+            default => null,
+        };
     }
 
     /** What writing will do: update prices of an existing product, add a variant to a series, or create a product. */
@@ -76,6 +80,10 @@ class OdooExport extends Model
     {
         if ($this->odoo_template_id && $this->template) {
             return $this->template->name;
+        }
+
+        if (blank($this->ean) && ($variant = $this->existingVariant())) {
+            return $variant->name;
         }
 
         $parts = array_filter([$this->brand, filled($this->series) ? $this->series : $this->model, $this->extra], 'filled');

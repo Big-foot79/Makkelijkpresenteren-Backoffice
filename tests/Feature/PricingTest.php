@@ -264,4 +264,38 @@ class PricingTest extends TestCase
         $this->assertSame('1972.00', $list->items()->where('mpn', 'KM24C-3')->value('msrp'));
         $this->assertNull($list->items()->where('mpn', '14232820')->value('ean'));               // a licence: no product
     }
+
+    public function test_a_list_price_list_with_product_groups_and_a_status_column_like_q_sys(): void
+    {
+        Storage::fake('local');
+        $this->actingAs(User::factory()->create());
+
+        $file = $this->xlsx([
+            ["Voorbeeld LIST PRICE List\nValid from April 15\nNon-binding Recommended List Price"],
+            ['', 'PRODUCT', 'DESCRIPTION', 'List Price ex. VAT'],
+            ['VOORBEELD LOUDSPEAKERS'],
+            ['Ceiling Series'],
+            ['', 'VB-C4T', '4.5" ceiling speaker', 122],
+            ['EOL with stock', 'VB-C4T-WH', '4.5" ceiling speaker, white', 126],
+            ['Amplifiers'],
+            ['New', 'VB-Q 2K4', '2-channel amplifier', 3120],
+        ]);
+
+        Livewire::test(CreatePriceList::class)
+            ->fillForm(['name' => 'Voorbeeld lijstprijzen', 'brand' => 'Voorbeeld', 'file_path' => $file])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $list = PriceList::sole();
+        $this->assertSame(['mpn' => 1, 'description' => 2, 'msrp' => 3], $list->fresh()->columns);
+
+        Livewire::test(EditPriceList::class, ['record' => $list->getRouteKey()])->callAction('import');
+
+        $this->assertSame(3, $list->fresh()->rows_imported);
+        $speaker = $list->items()->where('mpn', 'VB-C4T-WH')->sole();
+        $this->assertSame('Ceiling Series', $speaker->category);
+        $this->assertSame('EOL with stock', $speaker->note);
+        $this->assertSame('Amplifiers', $list->items()->where('mpn', 'VB-Q 2K4')->value('category'));
+        $this->assertSame('New', $list->items()->where('mpn', 'VB-Q 2K4')->value('note'));
+    }
 }
