@@ -265,7 +265,7 @@ class PriceListImporter
         $run->info("{$byMpn} EAN's gevonden via artikelnummer of model (bij de leveranciers of in de webshop)");
 
         if ($withoutEan) {
-            $run->warning("{$withoutEan} regels zonder EAN: die tellen pas mee als een leverancier het artikelnummer met EAN voert");
+            $run->warning("{$withoutEan} regels zonder EAN: voor de shop tellen die pas mee als een leverancier het artikelnummer met EAN voert; in Odoo worden ze herkend op modelnummer (Odoo-rapport, Nu ophalen)");
         }
 
         // A newer list of the same manufacturer replaces the older one: its prices no longer count.
