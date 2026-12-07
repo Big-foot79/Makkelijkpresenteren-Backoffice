@@ -45,8 +45,8 @@ class OdooWriter
         // Which product in Odoo: the chosen variant; else by every EAN of the product (own and distributors').
         $eans = array_values(array_unique(array_filter(array_merge([$export->ean], $export->product?->supplier_eans ?? []))));
         $existing = match (true) {
-            $export->odoo_variant_id !== null => $this->odoo->searchRead('product.product', [['id', '=', $export->odoo_variant_id]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 1),
-            $eans !== [] => $this->odoo->searchRead('product.product', [['barcode', 'in', $eans]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 3),
+            $export->odoo_variant_id !== null => $this->odoo->searchRead('product.product', [['id', '=', $export->odoo_variant_id]], ['id', 'barcode', 'product_tmpl_id', 'product_template_attribute_value_ids'], 1),
+            $eans !== [] => $this->odoo->searchRead('product.product', [['barcode', 'in', $eans]], ['id', 'barcode', 'product_tmpl_id', 'product_template_attribute_value_ids'], 3),
             default => [],
         };
 
@@ -69,7 +69,10 @@ class OdooWriter
         $templateId = (int) $variant['product_tmpl_id'][0];
         $ptavs = $variant['product_template_attribute_value_ids'] ?? [];
 
-        $this->apply('product.product', $variant['id'], ['standard_price' => (float) $export->cost_price], "kostprijs € {$export->cost_price}");
+        // Chosen as "this is the same product" and it has no barcode yet: give it ours, so it is recognised from now on.
+        $barcode = filled($export->ean) && ! (is_string($variant['barcode'] ?? null) && $variant['barcode'] !== '') ? ['barcode' => $export->ean] : [];
+        $this->apply('product.product', $variant['id'], ['standard_price' => (float) $export->cost_price] + $barcode,
+            "kostprijs € {$export->cost_price}".($barcode ? ", barcode {$export->ean}" : ''));
 
         if (count($ptavs) > 1) {
             $this->priceNotSet = true;

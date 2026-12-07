@@ -77,6 +77,15 @@ Bij **Controleren** kies je:
 | Bestaande serie | De uitvoering wordt toegevoegd aan dat product in Odoo. |
 | (barcode staat al in Odoo) | Alleen kostprijs en verkoopprijs van dat product worden bijgewerkt. |
 
+**Staat het al in Odoo?** De backoffice zoekt op elke EAN van het product (ook die van de
+distributeurs), zodat een product niet dubbel wordt aangemaakt. Odoo-producten zonder barcode
+("Audac - BASSO118 - (OB)") herkent hij op modelnummer in de naam: dan staat bij
+Leveranciersartikelen in de kolom **In Odoo** "mogelijk", en wacht het voorstel op jouw keuze:
+het bestaande product bijwerken (dat krijgt dan meteen de barcode, zodat het voortaan herkend wordt)
+of **Toch als nieuw product aanmaken**. Staat een product al twee keer in Odoo, dan meldt het
+rapport "Product staat dubbel in Odoo" en schrijft Prijzen bijwerken alleen naar het product dat je
+in het rapport kiest.
+
 Eerst altijd **Proefrun**: die zegt per product wat er zou gebeuren en schrijft niets. Pas met
 **Schrijven naar Odoo** aan (Systeem → Instellingen → Odoo) verschijnt **Naar Odoo schrijven**.
 

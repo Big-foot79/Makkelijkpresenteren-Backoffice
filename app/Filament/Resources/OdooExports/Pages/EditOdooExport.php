@@ -18,6 +18,12 @@ class EditOdooExport extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        if (filled($data['odoo_variant_id'] ?? null)) {
+            // An existing product: only its prices (and barcode).
+            $data['confirmed_new'] = false;
+            $data['odoo_template_id'] = null;
+        }
+
         if (filled($data['odoo_template_id'] ?? null)) {
             $data['series'] = null;
             $data['extra'] = null;

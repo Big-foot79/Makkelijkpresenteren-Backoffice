@@ -117,6 +117,10 @@ class OdooProposal
 
         $export->status = $export->missing() === [] ? 'ready' : 'draft';
 
+        if (! $existing && ($maybe = $export->possiblyInOdoo())->isNotEmpty() && ! $export->confirmed_new) {
+            $export->message = 'Mogelijk al in Odoo (zonder barcode): '.$maybe->pluck('name')->implode(' / ').'. Kies bij Controleren het bestaande product, of zet "Toch als nieuw product" aan.';
+        }
+
         // In Odoo more than once (e.g. in a series and as a loose product): only write when a variant was chosen.
         $duplicates = $export->odooDuplicates();
         if (! $pinned && $duplicates->count() > 1) {

@@ -10,6 +10,7 @@ use App\Jobs\WriteToOdoo;
 use App\Models\OdooCategory;
 use App\Models\OdooExport;
 use App\Models\OdooTemplate;
+use App\Models\OdooVariant;
 use App\Odoo\OdooClient;
 use BackedEnum;
 use Filament\Actions\BulkAction;
@@ -17,6 +18,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -64,6 +66,24 @@ class OdooExportResource extends Resource
             Section::make('Zo komt het in Odoo')
                 ->schema([
                     Text::make(fn (OdooExport $record, Get $get) => self::preview($record, $get))->weight('bold'),
+                ]),
+            Section::make('Staat het al in Odoo?')
+                ->description('Zonder barcode kan de backoffice een bestaand product niet zeker herkennen. Kies het, dan worden alleen de prijzen bijgewerkt en krijgt het meteen deze barcode.')
+                ->visible(fn (OdooExport $record) => $record->possiblyInOdoo()->isNotEmpty() || $record->odoo_variant_id !== null && blank($record->ean) === false)
+                ->columns(2)
+                ->schema([
+                    Select::make('odoo_variant_id')
+                        ->label('Bestaand product in Odoo bijwerken')
+                        ->live()
+                        ->searchable()
+                        ->options(fn (OdooExport $record) => $record->possiblyInOdoo()->pluck('name', 'odoo_id')->all())
+                        ->getSearchResultsUsing(fn (string $search) => OdooVariant::query()->where('name', 'like', "%{$search}%")->limit(30)->pluck('name', 'odoo_id')->all())
+                        ->getOptionLabelUsing(fn ($value) => OdooVariant::query()->where('odoo_id', $value)->value('name'))
+                        ->placeholder('Nee, niet in Odoo'),
+                    Toggle::make('confirmed_new')
+                        ->label('Toch als nieuw product aanmaken')
+                        ->helperText('Alleen als het hierboven genoemde product echt een ander product is.')
+                        ->hidden(fn (Get $get) => filled($get('odoo_variant_id'))),
                 ]),
             Section::make('Naam en plek')
                 ->description('Schrijfwijze "Merk - Serie/Type - extra -". Met een serie wordt het een Uitvoering (variant), zoals bij de Sony BZ35L; zonder serie een los product.')

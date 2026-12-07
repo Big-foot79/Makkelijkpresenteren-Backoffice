@@ -22,6 +22,7 @@ use App\Models\SupplierItem;
 use App\Models\Task;
 use App\Models\User;
 use App\Odoo\OdooClient;
+use App\Odoo\OdooLookup;
 use App\Odoo\OdooPriceCheck;
 use App\Odoo\OdooProposal;
 use App\Odoo\OdooReport;
@@ -467,5 +468,57 @@ class OdooWriteTest extends TestCase
         OdooVariant::where('odoo_id', 6736)->update(['cost_price' => 2000]);
         app(OdooPriceCheck::class)->changedByHand();
         $this->assertNull(OdooVariant::where('odoo_id', 6736)->value('changed_by_hand'));
+    }
+
+    public function test_an_article_perhaps_already_in_odoo_without_barcode_waits_for_a_choice(): void
+    {
+        Setting::write('odoo.write', '1');
+        OdooTemplate::create(['odoo_id' => 700, 'name' => 'Voorbeeld - SUB118 -']);
+        OdooVariant::create(['odoo_id' => 800, 'odoo_template_id' => 700, 'name' => 'Voorbeeld - SUB118 - (OB)', 'barcode' => null, 'cost_price' => 0]);
+        OdooTemplate::create(['odoo_id' => 701, 'name' => 'Voorbeeld - SUB112/OB -']);
+        OdooVariant::create(['odoo_id' => 801, 'odoo_template_id' => 701, 'name' => 'Voorbeeld - SUB112/OB -', 'barcode' => '4900000000196']);
+
+        $item = $this->item('4900000000189', 'SUB118/B', 1007.79, 1619);
+        $this->assertSame('mogelijk', OdooLookup::status($item->ean, $item->brand, $item->mpn));
+        $this->assertSame('ja', OdooLookup::status('4900000000196', 'Voorbeeld', 'SUB112/OB'));
+        $this->assertNull(OdooLookup::status('4900000000202', 'Voorbeeld', 'SUB112/B'), 'the /OB with its own barcode is another product');
+
+        $export = app(OdooProposal::class)->forSupplierItem($item);
+        $export->update(['odoo_category_id' => 42]);
+        $this->assertSame('draft', $export->fresh()->status);
+        $this->assertStringContainsString('Mogelijk al in Odoo', $export->message);
+        $this->assertContains('keuze: bestaand product in Odoo of toch nieuw', $export->fresh()->missing());
+
+        // "Yes, that is this one": only prices, and the Odoo product gets the barcode.
+        $this->actingAs(User::factory()->create());
+        Livewire::test(EditOdooExport::class, ['record' => $export->getRouteKey()])
+            ->fillForm(['odoo_variant_id' => 800])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $export->refresh();
+        $this->assertSame('ready', $export->status);
+        $this->assertSame('prices', $export->plannedAction());
+
+        $this->write($export, trial: false);
+        $this->assertSame('done', $export->fresh()->status, (string) $export->fresh()->message);
+        $this->assertSame('4900000000189', $this->odoo->db['product.product'][800]['barcode']);
+        $this->assertEquals(1007.79, $this->odoo->db['product.product'][800]['standard_price']);
+        $this->assertCount(2, $this->odoo->db['product.template'], 'no new product');
+    }
+
+    public function test_new_anyway_after_checking(): void
+    {
+        OdooTemplate::create(['odoo_id' => 700, 'name' => 'Voorbeeld - SUB118 -']);
+        OdooVariant::create(['odoo_id' => 800, 'odoo_template_id' => 700, 'name' => 'Voorbeeld - SUB118 - (OB)', 'barcode' => null]);
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000189', 'SUB118/B', 1007.79, 1619));
+
+        $this->actingAs(User::factory()->create());
+        Livewire::test(EditOdooExport::class, ['record' => $export->getRouteKey()])
+            ->fillForm(['confirmed_new' => true, 'odoo_category_id' => 42])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('ready', $export->fresh()->status);
+        $this->assertSame('new', $export->fresh()->plannedAction());
     }
 }

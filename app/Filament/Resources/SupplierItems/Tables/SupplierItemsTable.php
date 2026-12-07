@@ -5,6 +5,7 @@ namespace App\Filament\Resources\SupplierItems\Tables;
 use App\Filament\Resources\OdooExports\ToOdooActions;
 use App\Models\FavoriteBrand;
 use App\Models\SupplierItem;
+use App\Odoo\OdooLookup;
 use App\Support\Parse;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -60,6 +61,14 @@ class SupplierItemsTable
                     ->fontFamily('mono')
                     ->placeholder('—')
                     ->description(fn (SupplierItem $record) => $record->ean_source === 'mpn' ? 'via fabrikantnummer' : null)
+                    ->toggleable(),
+                TextColumn::make('in_odoo')
+                    ->label('In Odoo')
+                    ->state(fn (SupplierItem $record) => OdooLookup::status($record->ean, $record->brand, $record->mpn))
+                    ->badge()
+                    ->color(fn (?string $state) => $state === 'ja' ? 'success' : 'warning')
+                    ->placeholder('—')
+                    ->tooltip(fn (?string $state) => $state === 'mogelijk' ? 'Een Odoo-product zonder barcode heeft dit modelnummer in de naam' : null)
                     ->toggleable(),
                 TextColumn::make('net_price')
                     ->label('Inkoop')

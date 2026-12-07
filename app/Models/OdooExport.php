@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\RecordsChanges;
+use App\Odoo\OdooLookup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
@@ -33,6 +34,7 @@ class OdooExport extends Model
             'cost_price' => 'decimal:2',
             'sales_price' => 'decimal:2',
             'written_at' => 'datetime',
+            'confirmed_new' => 'boolean',
         ];
     }
 
@@ -109,12 +111,19 @@ class OdooExport extends Model
         return $this->plannedAction() === 'variant' ? $this->templateName().' ('.$this->model.')' : $this->templateName();
     }
 
+    /** Odoo products without barcode whose name has this model: perhaps this product already. */
+    public function possiblyInOdoo(): Collection
+    {
+        return $this->existingVariant() ? collect() : OdooLookup::byName($this->brand, $this->model);
+    }
+
     /** What is still missing before it can be written; empty when ready. */
     public function missing(): array
     {
         $action = $this->plannedAction();
 
         return array_values(array_filter([
+            $action !== 'prices' && ! $this->confirmed_new && $this->possiblyInOdoo()->isNotEmpty() ? 'keuze: bestaand product in Odoo of toch nieuw' : null,
             blank($this->brand) && $action !== 'prices' && ! $this->odoo_template_id ? 'merk' : null,
             blank($this->model) && $action !== 'prices' ? 'type/uitvoering' : null,
             $action !== 'prices' && ! $this->odoo_template_id && ! $this->odoo_category_id ? 'categorie' : null,
