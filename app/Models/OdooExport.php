@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\RecordsChanges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /** A product chosen with "Naar Odoo": the proposal, and what happened when it was written. */
 class OdooExport extends Model
@@ -56,13 +57,24 @@ class OdooExport extends Model
     }
 
     /** The Odoo variant with this EAN, when the product is already in Odoo. */
+    /**
+     * The Odoo variant this proposal is about: the one chosen in the Odoo report, else the variant linked
+     * to the product (also through another EAN a distributor uses), else the one with this barcode.
+     */
     public function existingVariant(): ?OdooVariant
     {
         return match (true) {
-            filled($this->ean) => OdooVariant::query()->where('barcode', $this->ean)->first(),
             $this->odoo_variant_id !== null => OdooVariant::query()->where('odoo_id', $this->odoo_variant_id)->first(),
+            $this->product_id !== null && ($linked = OdooVariant::query()->where('product_id', $this->product_id)->orderBy('odoo_id')->first()) !== null => $linked,
+            filled($this->ean) => OdooVariant::query()->where('barcode', $this->ean)->first(),
             default => null,
         };
+    }
+
+    /** All Odoo variants of this product: more than one means it is in Odoo twice. */
+    public function odooDuplicates(): Collection
+    {
+        return $this->product_id ? OdooVariant::query()->where('product_id', $this->product_id)->get() : collect();
     }
 
     /** What writing will do: update prices of an existing product, add a variant to a series, or create a product. */

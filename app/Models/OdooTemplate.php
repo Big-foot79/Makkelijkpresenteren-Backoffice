@@ -17,6 +17,7 @@ class OdooTemplate extends Model
         'naming' => 'Afwijkende schrijfwijze',
         'no_barcode' => 'Variant zonder barcode',
         'duplicate_barcode' => 'Dubbele barcode',
+        'duplicate_product' => 'Product staat dubbel in Odoo',
         'series_price' => 'Serieprijs niet 0',
     ];
 

@@ -106,7 +106,8 @@ class OdooTemplateResource extends Resource
                         foreach ($variants as $v) {
                             $item = $v->product ? null : SupplierItem::query()->where('ean', $v->barcode)->where('is_listed', true)->orderBy('net_price')->first();
                             if ($v->product || $item) {
-                                $v->product ? app(OdooProposal::class)->forProduct($v->product, auth()->user()) : app(OdooProposal::class)->forSupplierItem($item, auth()->user());
+                                // This very variant: a product can be in Odoo twice (a series and a loose product).
+                                $v->product ? app(OdooProposal::class)->forProduct($v->product, auth()->user(), $v) : app(OdooProposal::class)->forSupplierItem($item, auth()->user());
                                 $count++;
                             }
                         }

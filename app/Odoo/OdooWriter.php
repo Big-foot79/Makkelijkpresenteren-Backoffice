@@ -25,6 +25,9 @@ class OdooWriter
 
     private bool $trial = true;
 
+    /** The sales price could not be written (e.g. a variant with two attributes): don't record it as written. */
+    private bool $priceNotSet = false;
+
     public function __construct(private readonly OdooClient $odoo) {}
 
     /** @return array{variant_id: ?int, summary: string} */
@@ -32,21 +35,23 @@ class OdooWriter
     {
         $this->trial = $trial;
         $this->steps = [];
+        $this->priceNotSet = false;
 
         $missing = $export->missing();
         if ($missing !== []) {
             throw new RuntimeException('Ontbreekt: '.implode(', ', $missing));
         }
 
+        // Which product in Odoo: the chosen variant; else by every EAN of the product (own and distributors').
+        $eans = array_values(array_unique(array_filter(array_merge([$export->ean], $export->product?->supplier_eans ?? []))));
         $existing = match (true) {
-            filled($export->ean) => $this->odoo->searchRead('product.product', [['barcode', '=', $export->ean]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 2),
-            // Recognised on model number (no barcode): the variant itself.
             $export->odoo_variant_id !== null => $this->odoo->searchRead('product.product', [['id', '=', $export->odoo_variant_id]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 1),
+            $eans !== [] => $this->odoo->searchRead('product.product', [['barcode', 'in', $eans]], ['id', 'product_tmpl_id', 'product_template_attribute_value_ids'], 3),
             default => [],
         };
 
         if (count($existing) > 1) {
-            throw new RuntimeException("Barcode {$export->ean} staat op meer dan één product in Odoo: eerst opruimen (Odoo-rapport, dubbele barcode).");
+            throw new RuntimeException('Dit product staat meer dan één keer in Odoo (barcodes '.implode(', ', $eans).'): eerst de dubbele opruimen, of kies Prijzen bijwerken bij het juiste product in het Odoo-rapport.');
         }
 
         $variantId = match (true) {
@@ -55,7 +60,7 @@ class OdooWriter
             default => $this->single($export),
         };
 
-        return ['variant_id' => $variantId, 'summary' => implode('; ', $this->steps)];
+        return ['variant_id' => $variantId, 'summary' => implode('; ', $this->steps), 'price_not_set' => $this->priceNotSet];
     }
 
     /** The product is already in Odoo: only cost and sales price. */
@@ -67,6 +72,7 @@ class OdooWriter
         $this->apply('product.product', $variant['id'], ['standard_price' => (float) $export->cost_price], "kostprijs € {$export->cost_price}");
 
         if (count($ptavs) > 1) {
+            $this->priceNotSet = true;
             $this->steps[] = 'verkoopprijs niet gezet: variant heeft meerdere kenmerken';
         } elseif (count($ptavs) === 1) {
             $this->setPriceExtra($templateId, (int) $ptavs[0], (float) $export->sales_price);
@@ -234,7 +240,9 @@ class OdooWriter
 
                 $export->update($trial
                     ? ['message' => 'Proefrun: '.$result['summary']]
-                    : ['status' => 'done', 'odoo_variant_id' => $result['variant_id'], 'written_at' => now(), 'message' => $result['summary']]);
+                    : ['status' => 'done', 'odoo_variant_id' => $result['variant_id'], 'written_at' => now(), 'message' => $result['summary']]
+                        // What was not written is not "written by the backoffice" (else it looks changed by hand later).
+                        + ($result['price_not_set'] ? ['sales_price' => null] : []));
                 $done++;
             } catch (\Throwable $e) {
                 $run->warning($export->displayName().': '.$e->getMessage());

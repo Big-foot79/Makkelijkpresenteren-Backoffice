@@ -18,12 +18,20 @@ use App\Support\Brands;
 class OdooReport
 {
     /** Findings that go into the task; "naming", "no_barcode" and "series_price" are only shown in their own tabs. */
-    public const IMPORTANT = ['no_category', 'code_as_name', 'duplicate_barcode'];
+    /** @var array<int, int> product ids that are in Odoo more than once */
+    private array $doubleProducts = [];
+
+    public const IMPORTANT = ['no_category', 'code_as_name', 'duplicate_barcode', 'duplicate_product'];
 
     public function evaluate(): string
     {
         $duplicates = OdooVariant::query()->whereNotNull('barcode')
             ->selectRaw('barcode, count(*) as n')->groupBy('barcode')->having('n', '>', 1)->pluck('barcode')->flip();
+
+        // One backoffice product linked to variants of more than one Odoo product (e.g. in a series and loose,
+        // under the shop's EAN and a distributor's EAN).
+        $this->doubleProducts = OdooVariant::query()->whereNotNull('product_id')
+            ->selectRaw('product_id, count(distinct odoo_template_id) as n')->groupBy('product_id')->having('n', '>', 1)->pluck('product_id')->flip()->all();
 
         $counts = array_fill_keys(array_keys(OdooTemplate::FINDINGS), 0);
         $new = 0;
@@ -67,6 +75,7 @@ class OdooReport
             ! $codeAsName && ! str_contains($name, ' - ') ? 'naming' : null,
             $goods && $t->variants->contains(fn (OdooVariant $v) => $v->barcode === null) ? 'no_barcode' : null,
             $t->variants->contains(fn (OdooVariant $v) => $v->barcode !== null && isset($duplicateBarcodes[$v->barcode])) ? 'duplicate_barcode' : null,
+            $t->variants->contains(fn (OdooVariant $v) => $v->product_id !== null && isset($this->doubleProducts[$v->product_id])) ? 'duplicate_product' : null,
             // House style: a series costs 0 and each variant carries its full price (Sony BZ35L).
             $t->attribute_count === 1 && $t->variant_count > 1 && (float) $t->list_price > 0 ? 'series_price' : null,
         ]));
@@ -125,7 +134,7 @@ class OdooReport
 
         ($task ?? new Task(['kind' => TaskKind::Other, 'status' => TaskStatus::Open]))->fill([
             'title' => "Odoo: {$open} producten op te ruimen".($new ? " ({$new} nieuw)" : ''),
-            'description' => 'Zonder categorie, met een EAN of modelnummer als naam, of met een dubbele barcode. '
+            'description' => 'Zonder categorie, met een EAN of modelnummer als naam, een dubbele barcode, of een product dat twee keer in Odoo staat (bijv. in een serie en los, onder twee EAN\'s). '
                 .'Zie Odoo → Odoo-rapport; per product staat wie het aanmaakte en, waar de backoffice het product kent, een naamvoorstel. '
                 .'Aanpassen doe je voorlopig in Odoo zelf.',
             'data' => ['type' => 'odoo_report', 'open' => $open, 'new' => $new],

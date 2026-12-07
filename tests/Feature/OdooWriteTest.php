@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Odoo\OdooClient;
 use App\Odoo\OdooPriceCheck;
 use App\Odoo\OdooProposal;
+use App\Odoo\OdooReport;
 use App\Odoo\OdooSeries;
 use App\Odoo\OdooWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -417,5 +418,54 @@ class OdooWriteTest extends TestCase
         $this->assertSame('done', $export->fresh()->status, (string) $export->fresh()->message);
         $this->assertEquals(522.90, $this->odoo->db['product.product'][$speaker->odoo_id]['standard_price']);
         $this->assertEquals(830, $this->odoo->db['product.template'][700]['list_price']);
+    }
+
+    public function test_a_product_in_odoo_twice_is_flagged_and_prices_go_to_the_chosen_variant(): void
+    {
+        Setting::write('odoo.write', '1');
+        // The shop knows the 75" under EAN ...011; the distributor (and the series in Odoo) under ...172.
+        $product = Product::create(['name' => 'Voorbeeld 75VX30', 'brand' => 'Voorbeeld', 'ean' => '4900000000011', 'supplier_eans' => ['4900000000172']]);
+        $this->item('4900000000011', '75VX30', 892.47, 2090);
+        OdooTemplate::create(['odoo_id' => 617, 'name' => 'Voorbeeld - VX35 Series -']);
+        OdooTemplate::create(['odoo_id' => 700, 'name' => 'Los - Product -']);
+        $series = OdooVariant::create(['odoo_id' => 6736, 'odoo_template_id' => 617, 'name' => 'Voorbeeld - VX35 Series - (75 inch)', 'barcode' => '4900000000172', 'product_id' => $product->id, 'matched_by' => 'supplier_ean', 'cost_price' => 1174.79]);
+        $loose = OdooVariant::create(['odoo_id' => 800, 'odoo_template_id' => 700, 'name' => 'Los - Product -', 'barcode' => '4900000000011', 'product_id' => $product->id, 'matched_by' => 'ean']);
+        $this->odoo->db['product.product'][6736]['barcode'] = '4900000000172';
+        $this->odoo->db['product.product'][800]['barcode'] = '4900000000011';
+
+        app(OdooReport::class)->evaluate();
+        $this->assertContains('duplicate_product', OdooTemplate::where('odoo_id', 617)->sole()->findings);
+        $this->assertContains('duplicate_product', OdooTemplate::where('odoo_id', 700)->sole()->findings);
+
+        // Without choosing: not written, with the reason.
+        $unpinned = app(OdooProposal::class)->forProduct($product);
+        $this->assertSame('draft', $unpinned->status);
+        $this->assertStringContainsString('Staat 2 keer in Odoo', $unpinned->message);
+
+        // Chosen in the Odoo report: exactly that variant in the series gets the price.
+        $export = app(OdooProposal::class)->forProduct($product, null, $series);
+        $this->assertSame('ready', $export->status);
+        $this->write($export, trial: false);
+
+        $this->assertSame('done', $export->fresh()->status, (string) $export->fresh()->message);
+        $this->assertEquals(892.47, $this->odoo->db['product.product'][6736]['standard_price']);
+        $this->assertEquals(0, $this->odoo->db['product.product'][800]['standard_price'], 'the loose duplicate is left alone');
+    }
+
+    public function test_a_price_that_could_not_be_written_is_not_seen_as_changed_by_hand(): void
+    {
+        Setting::write('odoo.write', '1');
+        // A variant with two attributes (model and colour): only the cost price can be written.
+        $this->odoo->db['product.product'][6736]['product_template_attribute_value_ids'] = [485, 486];
+        $this->odoo->db['product.template.attribute.value'][486] = ['id' => 486, 'product_tmpl_id' => 617, 'product_attribute_value_id' => 999, 'price_extra' => 0.0];
+        OdooVariant::create(['odoo_id' => 6736, 'odoo_template_id' => 617, 'name' => 'x', 'barcode' => '4900000000011', 'cost_price' => 0, 'sales_price' => 3000]);
+        $export = app(OdooProposal::class)->forSupplierItem($this->item('4900000000011', 'VX-1', 2000, 3200));
+
+        $this->write($export, trial: false);
+
+        $this->assertNull($export->fresh()->sales_price);
+        OdooVariant::where('odoo_id', 6736)->update(['cost_price' => 2000]);
+        app(OdooPriceCheck::class)->changedByHand();
+        $this->assertNull(OdooVariant::where('odoo_id', 6736)->value('changed_by_hand'));
     }
 }

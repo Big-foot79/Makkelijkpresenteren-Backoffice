@@ -21,7 +21,8 @@ class OdooProposal
 
     public function __construct(private readonly PurchasePrice $prices) {}
 
-    public function forProduct(Product $product, ?User $user = null): OdooExport
+    /** $variant: the Odoo variant to update, when chosen in the Odoo report (a product can be in Odoo twice). */
+    public function forProduct(Product $product, ?User $user = null, ?OdooVariant $variant = null): OdooExport
     {
         $item = $product->ean ? SupplierItem::query()->where('ean', $product->ean)->whereNotNull('mpn')->orderByDesc('is_listed')->first() : null;
 
@@ -30,7 +31,7 @@ class OdooProposal
             'ean' => $product->ean,
             'brand' => Brands::canonical($product->brand ?? $item?->brand),
             'model' => $item?->mpn ?? $product->sku,
-        ], $this->prices->forProduct($product), $user);
+        ], $this->prices->forProduct($product), $user, $variant);
     }
 
     public function forSupplierItem(SupplierItem $item, ?User $user = null): OdooExport
@@ -75,17 +76,22 @@ class OdooProposal
         return $export;
     }
 
-    private function make(array $base, ?array $purchase, ?User $user): OdooExport
+    private function make(array $base, ?array $purchase, ?User $user, ?OdooVariant $pinned = null): OdooExport
     {
-        // One open proposal per EAN: choosing "Naar Odoo" again refreshes it.
-        $export = $base['ean']
-            ? OdooExport::query()->where('ean', $base['ean'])->whereIn('status', ['draft', 'ready', 'failed'])->first()
-            : null;
+        // One open proposal per Odoo variant (when chosen), else per EAN: choosing again refreshes it.
+        $export = match (true) {
+            $pinned !== null => OdooExport::query()->where('odoo_variant_id', $pinned->odoo_id)->whereIn('status', ['draft', 'ready', 'failed'])->first(),
+            filled($base['ean']) => OdooExport::query()->where('ean', $base['ean'])->whereNull('odoo_variant_id')->whereIn('status', ['draft', 'ready', 'failed'])->first(),
+            default => null,
+        };
         $export ??= new OdooExport(['status' => 'draft', 'created_by' => $user?->id]);
 
         $cost = isset($purchase['expected']) ? round((float) $purchase['expected'], 2) : null;
         $msrp = isset($purchase['msrp']['price']) ? round((float) $purchase['msrp']['price'], 2) : null;
-        $existing = $base['ean'] ? OdooVariant::query()->where('barcode', $base['ean'])->first() : null;
+        // The variant in Odoo: the chosen one, else the one linked to this product (also via a distributor's EAN), else by barcode.
+        $existing = $pinned
+            ?? (isset($base['product_id']) ? OdooVariant::query()->where('product_id', $base['product_id'])->orderBy('odoo_id')->first() : null)
+            ?? ($base['ean'] ? OdooVariant::query()->where('barcode', $base['ean'])->first() : null);
 
         [$price, $priceSource] = match (true) {
             $msrp !== null => [$msrp, 'Adviesprijs'],
@@ -110,6 +116,14 @@ class OdooProposal
         }
 
         $export->status = $export->missing() === [] ? 'ready' : 'draft';
+
+        // In Odoo more than once (e.g. in a series and as a loose product): only write when a variant was chosen.
+        $duplicates = $export->odooDuplicates();
+        if (! $pinned && $duplicates->count() > 1) {
+            $export->status = 'draft';
+            $export->message = 'Staat '.$duplicates->count().' keer in Odoo ('.$duplicates->pluck('name')->implode(' / ').'). Ruim de dubbele op, of kies Prijzen bijwerken bij het juiste product in het Odoo-rapport.';
+        }
+
         $export->save();
 
         return $export;
