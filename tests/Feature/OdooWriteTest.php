@@ -7,6 +7,7 @@ use App\Filament\Resources\OdooExports\Pages\EditOdooExport;
 use App\Filament\Resources\OdooExports\Pages\ListOdooExports;
 use App\Filament\Resources\SupplierItems\Pages\ListSupplierItems;
 use App\Jobs\ApplyOdooNames;
+use App\Jobs\SetOdooBarcodes;
 use App\Jobs\WriteToOdoo;
 use App\Models\BrandTerm;
 use App\Models\JobRun;
@@ -21,6 +22,7 @@ use App\Models\Supplier;
 use App\Models\SupplierItem;
 use App\Models\Task;
 use App\Models\User;
+use App\Odoo\OdooBarcodeProposals;
 use App\Odoo\OdooClient;
 use App\Odoo\OdooLookup;
 use App\Odoo\OdooPriceCheck;
@@ -520,5 +522,53 @@ class OdooWriteTest extends TestCase
 
         $this->assertSame('ready', $export->fresh()->status);
         $this->assertSame('new', $export->fresh()->plannedAction());
+    }
+
+    public function test_barcodes_are_proposed_for_odoo_variants_without_one(): void
+    {
+        $this->item('4900000000219', 'SUB118/OB', 1243.09, 1997);
+        $this->item('4900000000226', 'SUB118/B', 1007.79, 1619);
+        $this->item('4900000000233', 'NW222/B', 527.55, 847);
+        $this->item('4900000000240', 'AMB-1', 100, 160);
+        SupplierItem::create(['supplier_id' => Supplier::create(['name' => 'Distri 2', 'code' => 'distri2', 'is_active' => true])->id, 'sku' => 'X-AMB-1', 'ean' => '4900000000257', 'mpn' => 'AMB-1', 'brand' => 'Voorbeeld', 'net_price' => 100, 'msrp' => 160, 'is_listed' => true]); // two EANs for one model: not sure
+        $this->item('4900000000011', 'TAKEN-1', 100, 160);          // EAN already on another Odoo product
+        $this->item('4900000000264', 'CHEAP-1', 100, 900);          // price far from Odoo's: another product
+
+        OdooTemplate::create(['odoo_id' => 1, 'name' => 'Voorbeeld - SUB118 -']);
+        OdooTemplate::create(['odoo_id' => 2, 'name' => 'Voorbeeld - Wandpaneel']);
+        OdooTemplate::create(['odoo_id' => 3, 'name' => 'Voorbeeld - Overig -']);
+        $mk = fn ($id, $t, $name, $price = 0) => OdooVariant::create(['odoo_id' => $id, 'odoo_template_id' => $t, 'name' => $name, 'sales_price' => $price]);
+        $ob = $mk(11, 1, 'Voorbeeld - SUB118 - (OB)', 1997);
+        $normal = $mk(12, 1, 'Voorbeeld - SUB118 - (Normaal)', 1619);
+        $panel = $mk(21, 2, 'Voorbeeld - Wandpaneel (NW222, Zwart)', 847);
+        $amb = $mk(31, 3, 'Voorbeeld - Overig - (AMB-1)');
+        $taken = $mk(32, 3, 'Voorbeeld - Overig - (TAKEN-1)');
+        $cheap = $mk(33, 3, 'Voorbeeld - Overig - (CHEAP-1)', 150);
+        OdooVariant::create(['odoo_id' => 6736, 'odoo_template_id' => 617, 'name' => 'x', 'barcode' => '4900000000011']);
+
+        $this->assertSame(2, app(OdooBarcodeProposals::class)->run());
+
+        $this->assertSame('4900000000219', $ob->fresh()->proposed_barcode);
+        $this->assertSame('Distri: SUB118/OB', $ob->fresh()->proposed_barcode_from);
+        $this->assertNull($normal->fresh()->proposed_barcode, '"Normaal" is not a model number');
+        $this->assertSame('4900000000233', $panel->fresh()->proposed_barcode, 'Zwart = /B');
+        $this->assertNull($amb->fresh()->proposed_barcode);
+        $this->assertNull($taken->fresh()->proposed_barcode);
+        $this->assertNull($cheap->fresh()->proposed_barcode);
+
+        // Writing: trial writes nothing; for real it checks Odoo first and sets the barcode.
+        $this->odoo->db['product.product'][11] = ['id' => 11, 'product_tmpl_id' => 700, 'barcode' => false, 'standard_price' => 0.0, 'product_template_attribute_value_ids' => []];
+        $this->odoo->db['product.product'][21] = ['id' => 21, 'product_tmpl_id' => 700, 'barcode' => false, 'standard_price' => 0.0, 'product_template_attribute_value_ids' => []];
+        $this->odoo->db['product.product'][999] = ['id' => 999, 'product_tmpl_id' => 700, 'barcode' => '4900000000233', 'standard_price' => 0.0, 'product_template_attribute_value_ids' => []]; // someone set it meanwhile
+
+        (new SetOdooBarcodes([1, 2], trial: true))->handle();
+        $this->assertSame([], $this->odoo->writes());
+
+        Setting::write('odoo.write', '1');
+        Queue::fake();
+        (new SetOdooBarcodes([1, 2], trial: false))->handle();
+        $this->assertSame('4900000000219', $this->odoo->db['product.product'][11]['barcode']);
+        $this->assertFalse($this->odoo->db['product.product'][21]['barcode'], 'EAN already on another product in Odoo: skipped');
+        $this->assertSame('4900000000219', $ob->fresh()->barcode);
     }
 }

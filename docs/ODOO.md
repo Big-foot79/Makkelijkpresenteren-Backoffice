@@ -108,6 +108,24 @@ uitvoering, de serie krijgt prijs 0 (zoals de Sony BZ35L). De backoffice control
 het product behouden bleef. Andere maten voeg je toe met Naar Odoo → bestaande serie.
 Met schrijven uit is het een proefrun.
 
+## Barcodes voorstellen
+
+Bij elke ophaalrun zoekt de backoffice voor Odoo-varianten **zonder barcode** het artikel met
+hetzelfde merk en modelnummer bij de distributeurs (ook Audiobizz) en in prijslijsten met EAN's.
+Gevonden: tabblad **Barcode voorstel**, met per variant de EAN en waar die vandaan komt. Selecteer
+en kies **Barcodes zetten** (met schrijven uit: proefrun).
+
+Voorzichtig gebouwd:
+- alleen als er voor dat modelnummer precies één EAN is (gebruiken distributeurs verschillende
+  EAN's, dan wint die van de shop, anders geen voorstel);
+- nooit een EAN die al op een ander Odoo-product staat; vlak voor het schrijven wordt dat in Odoo
+  zelf nog eens gecontroleerd;
+- niet als de prijs in Odoo meer dan 35% van de adviesprijs afwijkt (waarschijnlijk een ander product);
+- kleuren: Zwart = -BK of /B, Wit = -WH of /W; "Normaal" of "Set" zijn geen modelnummer.
+
+Met een barcode wordt het product daarna gewoon herkend: prijzen, kostprijscontrole en geen dubbele
+producten meer via Naar Odoo.
+
 ## Producten zonder barcode: herkennen op modelnummer
 
 Veel Q-SYS-producten hebben in Odoo geen barcode. Lees de lijstprijzen in als prijslijst met merk

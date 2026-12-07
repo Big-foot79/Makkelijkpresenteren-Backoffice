@@ -7,6 +7,7 @@ use App\Filament\Resources\OdooTemplates\Pages\ListOdooTemplates;
 use App\Filament\Resources\OdooTemplates\Pages\ViewOdooTemplate;
 use App\Filament\Resources\Products\ProductResource;
 use App\Jobs\ApplyOdooNames;
+use App\Jobs\SetOdooBarcodes;
 use App\Models\OdooTemplate;
 use App\Models\OdooVariant;
 use App\Models\SupplierItem;
@@ -117,6 +118,19 @@ class OdooTemplateResource extends Resource
                             ->actions([Action::make('open')->label('Bekijken')->url(OdooExportResource::getUrl('index'))])->send();
                     })
                     ->deselectRecordsAfterCompletion(),
+                BulkAction::make('set_barcodes')
+                    ->label(fn () => OdooClient::canWrite() ? 'Barcodes zetten' : 'Proefrun barcodes')
+                    ->icon(Heroicon::OutlinedQrCode)
+                    ->color('gray')
+                    ->visible(fn () => auth()->user()?->isAdmin())
+                    ->requiresConfirmation()
+                    ->modalDescription(fn () => 'Varianten zonder barcode krijgen de voorgestelde EAN (gevonden op merk en modelnummer bij een leverancier). Vlak voor het schrijven controleert de backoffice in Odoo dat die EAN nergens anders op staat.'
+                        .(OdooClient::canWrite() ? '' : ' Schrijven naar Odoo staat uit: dit wordt een proefrun.'))
+                    ->action(function (Collection $records) {
+                        SetOdooBarcodes::dispatch($records->pluck('odoo_id')->all(), ! OdooClient::canWrite());
+                        Notification::make()->title('Gestart')->body('Zie Werk → Runs.')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
                 BulkAction::make('apply_names')
                     ->label(fn () => OdooClient::canWrite() ? 'Naam toepassen' : 'Proefrun namen')
                     ->icon(Heroicon::OutlinedPencilSquare)
@@ -163,7 +177,8 @@ class OdooTemplateResource extends Resource
             Section::make('Varianten')->schema([
                 RepeatableEntry::make('variants')->hiddenLabel()->columns(6)->schema([
                     TextEntry::make('name')->label('Variant')->columnSpan(2),
-                    TextEntry::make('barcode')->label('Barcode')->placeholder('geen')->copyable(),
+                    TextEntry::make('barcode')->label('Barcode')->placeholder('geen')->copyable()
+                        ->helperText(fn (OdooVariant $record) => $record->proposed_barcode ? "Voorstel: {$record->proposed_barcode} ({$record->proposed_barcode_from})" : null),
                     TextEntry::make('prices')->label('Kostprijs / verkoopprijs')
                         ->state(fn (OdooVariant $record) => '€ '.number_format((float) $record->cost_price, 2, ',', '.').' / € '.number_format((float) $record->sales_price, 2, ',', '.')),
                     TextEntry::make('cost_check')->label('Kostprijs')

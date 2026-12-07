@@ -90,9 +90,10 @@ class OdooCatalog
 
         $report = $this->report->evaluate();
         $prices = $this->priceCheck->run();
+        $barcodes = app(OdooBarcodeProposals::class)->run();
 
-        return sprintf('%d Odoo-producten (%d varianten): %d gekoppeld aan de backoffice; %s; %s',
-            count($templateIds), $variants, $linked, $report, $prices);
+        return sprintf('%d Odoo-producten (%d varianten): %d gekoppeld aan de backoffice; %s; %s; %d barcodevoorstellen',
+            count($templateIds), $variants, $linked, $report, $prices, $barcodes);
     }
 
     /** Link variants to backoffice products on barcode: own EAN first, then the other EANs at distributors. */

@@ -16,7 +16,8 @@ class ModelMatcher
     /** Other names a brand goes by in Odoo. */
     public const ALIASES = ['Q-SYS' => ['QSC', 'QSYS', 'Q-SYS']];
 
-    private const COLOURS = ['zwart' => 'BK', 'black' => 'BK', 'wit' => 'WH', 'white' => 'WH'];
+    /** Colour words in Odoo and how model numbers write them (Q-SYS: -BK/-WH, AUDAC: /B and /W). */
+    private const COLOURS = ['zwart' => ['BK', 'B'], 'black' => ['BK', 'B'], 'wit' => ['WH', 'W'], 'white' => ['WH', 'W']];
 
     /** @var Collection<string, array{brand: string, items: Collection<string, PriceListItem>}> */
     private Collection $lists;
@@ -90,7 +91,7 @@ class ModelMatcher
     {
         // Values in the last parentheses: "(PL-DC24, Zwart)" → model PL-DC24, colour BK.
         $values = preg_match('/\(([^()]*)\)\s*$/', $variantName, $m) ? array_map('trim', explode(',', $m[1])) : [];
-        $colour = collect($values)->map(fn ($v) => self::COLOURS[mb_strtolower($v)] ?? null)->filter()->first();
+        $colours = collect($values)->map(fn ($v) => self::COLOURS[mb_strtolower($v)] ?? null)->filter()->first() ?? [];
         $model = collect($values)->first(fn ($v) => ! isset(self::COLOURS[mb_strtolower($v)]));
 
         // The template without brand: "CX-Q Series Amplifiers -" → series word CX-Q, prefix CX.
@@ -101,7 +102,8 @@ class ModelMatcher
 
         $bases = $model !== null
             ? [$model, $word.' '.$model, $prefix ? $prefix.' '.$model : null]
-            : [$segment, $rest];
+            // Only a colour in parentheses ("Audac - VEXO115 LUIDSPREKER - (Zwart)"): the model is the first word.
+            : array_merge($colours !== [] && preg_match('/\d/', $word) ? [$word] : [], [$segment, $rest]);
 
         // An accessory named in the template: "Yoke Mount" is -YM in the list (PL-DC24-YM-BK).
         if (preg_match('/yoke[\s-]*mount/i', $templateName)) {
@@ -110,7 +112,7 @@ class ModelMatcher
 
         $keys = [];
         foreach (array_filter($bases) as $base) {
-            if ($colour) {
+            foreach ($colours as $colour) {
                 $keys[] = self::normalise($base.$colour);
             }
             $keys[] = self::normalise($base);
