@@ -66,7 +66,8 @@ class PriceListResource extends Resource
                         Select::make('supplier_id')
                             ->label('Inkoop via')
                             ->relationship('supplier', 'name')
-                            ->placeholder('Rechtstreeks / niet van toepassing'),
+                            ->placeholder('Rechtstreeks / via meerdere leveranciers')
+                            ->helperText('Alleen ter informatie bij de prijs. Een merklijst (zoals Sony) die je via meerdere distributeurs koopt: laat leeg. De prijs telt dan voor elke leverancier.'),
                         DatePicker::make('valid_from')->label('Geldig vanaf')->native(false)->displayFormat('d-m-Y'),
                         DatePicker::make('valid_until')->label('Geldig tot en met')->native(false)->displayFormat('d-m-Y')->afterOrEqual('valid_from'),
                         Toggle::make('is_range')
