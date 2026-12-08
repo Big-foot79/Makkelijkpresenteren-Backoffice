@@ -341,4 +341,49 @@ class PricingTest extends TestCase
         $this->assertEquals(1003, $item->msrp);
         $this->assertNull($item->purchase_price, 'buy price = list price: no discount filled in');
     }
+
+    public function test_hidden_columns_and_group_headings_like_sonys_displays_sheet(): void
+    {
+        Storage::fake('local');
+        $this->actingAs(User::factory()->create());
+
+        $header = ['RowKey', 'Category', 'EAN', 'Marketing Model Name', 'Buy Price', 'List Price', 'List Price'];
+        $file = $this->xlsx([
+            $header,
+            ['k1', 'FSA', '4900000000011', 'FW-55TEST', 900, 880, 900],
+            ['k2', 'FSA', '4900000000028', 'FW-65TEST', 1200, 1180, 1200],
+            [''],
+            ['', 'EU tuner models'],
+            $header,
+            ['k3', 'FSA', '4900000000035', 'FWD-55TEST', 950, 930, 950],
+            ['k4', 'FSA', '4900000000042', 'FWD-65TEST', 1300, 1280, 1300],
+            ['k5', 'FSA', '4900000000059', 'FWD-75TEST', 1500, 1480, 1500],
+        ]);
+
+        // Hide column A (technical keys) and F (the non-EU price), as Sony does.
+        $tmp = tempnam(sys_get_temp_dir(), 'pl').'.xlsx';
+        file_put_contents($tmp, $file->getContent());
+        $zip = new \ZipArchive;
+        $zip->open($tmp);
+        $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $xml = preg_replace('~<cols>.*?</cols>~s', '', $xml);
+        $xml = str_replace('<sheetData', '<cols><col min="1" max="1" width="5" hidden="1"/><col min="6" max="6" width="5" hidden="1"/></cols><sheetData', $xml);
+        $zip->addFromString('xl/worksheets/sheet1.xml', $xml);
+        $zip->close();
+        $file = UploadedFile::fake()->createWithContent('sony.xlsx', file_get_contents($tmp));
+
+        Livewire::test(CreatePriceList::class)
+            ->fillForm(['name' => 'Sony displays', 'brand' => 'Sony', 'file_path' => $file])
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $list = PriceList::sole();
+        $this->assertSame(6, $list->fresh()->columns['msrp'], 'the visible list price, not the hidden one');
+
+        Livewire::test(EditPriceList::class, ['record' => $list->getRouteKey()])->callAction('import');
+
+        $this->assertEquals(950, $list->items()->where('mpn', 'FWD-55TEST')->value('msrp'));
+        $this->assertSame('EU tuner models', $list->items()->where('mpn', 'FWD-55TEST')->value('category'));
+        $this->assertNull($list->items()->where('mpn', 'FW-55TEST')->value('category'));
+        $this->assertNull($list->items()->where('mpn', 'FW-55TEST')->value('purchase_price'));
+    }
 }

@@ -65,6 +65,59 @@ class Spreadsheet
         }
     }
 
+    /**
+     * Hidden columns of an .xlsx sheet, 0-based. Sony keeps the T1 (non-EU) prices in hidden columns next
+     * to the visible EU prices, all headed "List Price". Other formats: none.
+     *
+     * @return list<int>
+     */
+    public static function hiddenColumns(string $path, int $sheetIndex = 0): array
+    {
+        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) !== 'xlsx' || ! class_exists(\ZipArchive::class)) {
+            return [];
+        }
+
+        $zip = new \ZipArchive;
+        if ($zip->open($path) !== true) {
+            return [];
+        }
+
+        try {
+            $workbook = @simplexml_load_string((string) $zip->getFromName('xl/workbook.xml'));
+            $rels = @simplexml_load_string((string) $zip->getFromName('xl/_rels/workbook.xml.rels'));
+            if (! $workbook || ! $rels) {
+                return [];
+            }
+
+            $sheet = $workbook->sheets->sheet[$sheetIndex] ?? null;
+            $rid = $sheet ? (string) $sheet->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'] : '';
+            $target = null;
+            foreach ($rels->Relationship as $rel) {
+                if ((string) $rel['Id'] === $rid) {
+                    $target = ltrim((string) $rel['Target'], '/');
+                    $target = str_starts_with($target, 'xl/') ? $target : 'xl/'.$target;
+                }
+            }
+
+            $xml = $target ? (string) $zip->getFromName($target) : '';
+            // Only the <cols> part: the sheet itself can be large.
+            if (! preg_match('~<cols>.*?</cols>~s', $xml, $m) || ! ($cols = @simplexml_load_string($m[0]))) {
+                return [];
+            }
+
+            $hidden = [];
+            foreach ($cols->col as $col) {
+                if (in_array((string) $col['hidden'], ['1', 'true'], true)) {
+                    array_push($hidden, ...range((int) $col['min'] - 1, (int) $col['max'] - 1));
+                }
+            }
+
+            return $hidden;
+        } finally {
+            $zip->close();
+        }
+    }
+
     /** @return list<string> the cells of one row (1-based) */
     public static function row(string $path, int $sheetIndex, int $rowNumber): array
     {

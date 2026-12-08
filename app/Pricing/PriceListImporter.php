@@ -54,6 +54,12 @@ class PriceListImporter
             }
         }
 
+        // Hidden columns are left out: what the sender hides is not what the list is about.
+        $hidden = array_flip(Spreadsheet::hiddenColumns($path, $sheet));
+        $visible = fn (array $row) => array_map(fn ($v, $i) => isset($hidden[$i]) ? '' : $v, $row, array_keys($row));
+        $cells = $visible($cells);
+        $above = $visible($above);
+
         if (count(array_filter($above, fn ($v) => trim($v) !== '')) < 2) {
             return $cells;
         }
@@ -176,10 +182,20 @@ class PriceListImporter
             // Until a product group heading comes along, the sheet is the group (when there are several).
             $category = count($sheets) > 1 ? Parse::text($sheetNames[$sheet] ?? null, 150) : null;
             $headerCells = self::mergedHeaders($path, $sheet, $headerRow);
+            $hidden = array_flip(Spreadsheet::hiddenColumns($path, $sheet));
+            // A group heading on its own row since the last product: a repeated header after it changes nothing.
+            $heading = false;
 
             foreach (Spreadsheet::rows($path, $sheet) as $number => $cells) {
                 if ($number <= $headerRow) {
                     continue;
+                }
+
+                // Hidden columns hold technical keys (Sony: "RowKey", "BraviaB2B|Default|||"), not data.
+                foreach ($hidden as $i => $_) {
+                    if (isset($cells[$i])) {
+                        $cells[$i] = '';
+                    }
                 }
 
                 $get = fn (string $field) => isset($sheetColumns[$field]) ? ($cells[(int) $sheetColumns[$field]] ?? null) : null;
@@ -187,7 +203,14 @@ class PriceListImporter
                 // A product group with the header repeated ("Commercial Lite- 4K Display ... EAN Code").
                 $eanCell = mb_strtolower(trim((string) $get('ean')));
                 if ($eanCell !== '' && $headerEan && str_contains($headerEan, $eanCell)) {
-                    $category = Parse::text(collect($cells)->first(fn ($c) => trim($c) !== '' && mb_strtolower(trim($c)) !== $eanCell), 150);
+                    if ($heading) {
+                        continue;
+                    }
+
+                    // The group name is the cell that is not a column name; a plain repeated header (Sony puts the
+                    // group on its own row above it) keeps the group already found.
+                    $names = array_map(fn ($h) => mb_strtolower(trim((string) $h)), $headerCells);
+                    $category = Parse::text(collect($cells)->first(fn ($c) => trim($c) !== '' && mb_strtolower(trim($c)) !== $eanCell && ! in_array(mb_strtolower(trim($c)), $names, true)), 150) ?? $category;
 
                     continue;
                 }
@@ -196,6 +219,7 @@ class PriceListImporter
                 $filled = array_values(array_filter($cells, fn ($c) => trim((string) $c) !== ''));
                 if (count($filled) === 1 && blank($get('mpn')) && blank($get('ean')) && blank($get('msrp')) && blank($get('purchase_price'))) {
                     $category = Parse::text($filled[0], 150);
+                    $heading = true;
 
                     continue;
                 }
@@ -223,6 +247,7 @@ class PriceListImporter
                 $row['description'] ??= Parse::description(trim(($category ? $category.' – ' : '').$row['mpn']), 255);
                 $row['ean_source'] = $row['ean'] ? 'list' : null;
                 $rows[] = $row;
+                $heading = false;
             }
         }
 
