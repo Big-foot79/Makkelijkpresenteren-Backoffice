@@ -379,6 +379,13 @@ class PricingTest extends TestCase
         $list = PriceList::sole();
         $this->assertSame(6, $list->fresh()->columns['msrp'], 'the visible list price, not the hidden one');
 
+        // Choosing the sheet again in the form guesses the same, and marks the hidden column.
+        Livewire::test(EditPriceList::class, ['record' => $list->getRouteKey()])
+            ->fillForm(['header_row' => 2])
+            ->fillForm(['header_row' => 1])
+            ->assertSchemaStateSet(['columns.msrp' => 6]);
+        $this->assertStringContainsString('(verborgen)', implode(' ', (fn () => self::headerOptions($list, 0, 1))->call(new PriceListResource)));
+
         Livewire::test(EditPriceList::class, ['record' => $list->getRouteKey()])->callAction('import');
 
         $this->assertEquals(950, $list->items()->where('mpn', 'FWD-55TEST')->value('msrp'));

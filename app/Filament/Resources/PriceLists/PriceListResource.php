@@ -139,7 +139,8 @@ class PriceListResource extends Resource
             return;
         }
 
-        $headers = rescue(fn () => Spreadsheet::row(PriceListImporter::path($record), (int) $get('sheet'), (int) $get('header_row')), [], false);
+        // The same guess as on upload: hidden columns (Sony's non-EU prices) are left out.
+        $headers = rescue(fn () => PriceListImporter::mergedHeaders(PriceListImporter::path($record), (int) $get('sheet'), (int) $get('header_row')), [], false);
         $set('columns', PriceListImporter::guess($headers));
     }
 
@@ -151,9 +152,10 @@ class PriceListResource extends Resource
         }
 
         $headers = rescue(fn () => Spreadsheet::row(PriceListImporter::path($record), $sheet, $headerRow), [], false);
+        $hidden = array_flip(rescue(fn () => Spreadsheet::hiddenColumns(PriceListImporter::path($record), $sheet), [], false));
 
         return collect($headers)
-            ->map(fn (string $header, int $i) => self::letter($i).': '.($header !== '' ? $header : '(leeg)'))
+            ->map(fn (string $header, int $i) => self::letter($i).': '.($header !== '' ? $header : '(leeg)').(isset($hidden[$i]) ? ' (verborgen)' : ''))
             ->all();
     }
 
