@@ -20,8 +20,9 @@ class PriceListImporter
         'ean' => ['ean', 'gtin', 'barcode', 'upc'],
         'mpn' => ['=product', 'model suffix', 'mpn', 'mfpn', 'mfr part', 'manufacturer part', 'fabrikantnummer', 'part number', 'partnumber', 'part no', 'artikelnummer', 'artikelnr', 'art.nr', 'model', 'product code', 'productcode', 'sku', 'type'],
         'brand' => ['merk', 'brand', 'fabrikant', 'manufacturer', 'vendor'],
-        'description' => ['omschrijving', 'description', 'productnaam', 'product name', 'naam', 'name'],
-        'msrp' => ['adviesprijs', 'advies', 'msrp', 'rrp', 'srp', 'catalogus', 'list price', 'listprice', 'retail', 'consumentenprijs', 'bruto', 'end user'],
+        'description' => ['=description', 'omschrijving', 'description', 'productnaam', 'product name', 'naam', 'name'],
+        // Sony: "List Price T2" is the EU list price (T1 is for non-EU countries).
+        'msrp' => ['list price t2', 'adviesprijs', 'advies', 'msrp', 'rrp', 'srp', 'catalogus', 'list price', 'listprice', 'retail', 'consumentenprijs', 'bruto', 'end user'],
         // "Managed Acount" (LG, sic) is the purchase price of a managed account.
         'purchase_price' => ['managed ac', 'bid', 'netto', 'net price', 'nettoprijs', 'inkoop', 'dealer', 'special', 'project', 'reseller', 'price', 'prijs'],
         'note' => ['news', 'remark', 'opmerking', 'notes', 'status', 'eol'],
@@ -244,6 +245,16 @@ class PriceListImporter
     {
         $rows = array_map(fn ($r) => $r + ['brand' => null, 'category' => null, 'note' => null, 'ean_source' => ($r['ean'] ?? null) ? 'list' : null], $rows);
         $rows = $this->resolveEansByMpn($rows, $list->brand);
+
+        // A "buy price" that is just the list price (no discount filled in, as in Sony's list with an empty
+        // accreditation) is no purchase price: counting it would make every product look like a bad deal.
+        $both = array_filter($rows, fn ($r) => ($r['purchase_price'] ?? null) !== null && ($r['msrp'] ?? null) !== null);
+        $same = array_filter($both, fn ($r) => abs((float) $r['purchase_price'] - (float) $r['msrp']) < 0.01);
+        if (count($both) >= 5 && count($same) >= 0.9 * count($both)) {
+            $rows = array_map(fn ($r) => array_merge($r, ['purchase_price' => null]), $rows);
+            $run->warning('De inkoopkolom is gelijk aan de lijstprijs (geen korting ingevuld): alleen de lijstprijs is als adviesprijs ingelezen, niet als inkoop.');
+        }
+
         $withoutEan = count(array_filter($rows, fn ($r) => $r['ean'] === null));
         $byMpn = count(array_filter($rows, fn ($r) => $r['ean_source'] === 'mpn'));
 

@@ -316,4 +316,29 @@ class PricingTest extends TestCase
         $this->assertArrayHasKey('Nieuwmerk', FavoriteBrand::brandOptions('Nieuw'));
         $this->assertSame('Nieuwmerk', FavoriteBrand::brandOptions('Nieuw')['Nieuwmerk']);
     }
+
+    public function test_a_buy_price_equal_to_the_list_price_is_not_a_purchase_price_like_sony(): void
+    {
+        Storage::fake('local');
+        $this->actingAs(User::factory()->create());
+
+        $rows = [['EAN', 'Customer Facing Model Code', 'Description', 'Buy Price', 'Accreditation Rebate', 'List Price T1', 'List Price T2']];
+        foreach (range(1, 6) as $n) {
+            $rows[] = ['490000000'.str_pad((string) $n, 4, '0', STR_PAD_LEFT), "VB-{$n}", "Scherm {$n}", 1000 + $n, 0, 990 + $n, 1000 + $n];
+        }
+
+        Livewire::test(CreatePriceList::class)
+            ->fillForm(['name' => 'Voorbeeld december', 'brand' => 'Voorbeeld', 'file_path' => $this->xlsx($rows)])
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $list = PriceList::sole();
+        $this->assertSame(6, $list->fresh()->columns['msrp'], 'List Price T2 (EU), not T1');
+        $this->assertSame(2, $list->fresh()->columns['description']);
+
+        Livewire::test(EditPriceList::class, ['record' => $list->getRouteKey()])->callAction('import');
+
+        $item = $list->items()->where('mpn', 'VB-3')->sole();
+        $this->assertEquals(1003, $item->msrp);
+        $this->assertNull($item->purchase_price, 'buy price = list price: no discount filled in');
+    }
 }
